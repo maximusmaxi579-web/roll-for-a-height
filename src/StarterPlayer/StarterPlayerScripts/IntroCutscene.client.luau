@@ -12,6 +12,11 @@ local folder = ReplicatedStorage:WaitForChild("HeightRNG")
 local GetState = folder:WaitForChild("GetState")
 local IntroDone = folder:WaitForChild("IntroDone")
 
+-- the main menu (StarterGui.MainMenu) comes first: wait until the player presses Play
+if game:GetService("StarterGui"):FindFirstChild("MainMenu") and not player:GetAttribute("MenuDone") then
+	player:GetAttributeChangedSignal("MenuDone"):Wait()
+end
+
 ---------------------------------------------------------------- overlay (black until we know)
 local gui = Instance.new("ScreenGui")
 gui.Name = "IntroOverlay"; gui.IgnoreGuiInset = true; gui.ResetOnSpawn = false; gui.DisplayOrder = 100
@@ -47,11 +52,13 @@ local function run(dur, fn)
 		RunService.RenderStepped:Wait()
 	end
 end
+local camTween -- the camera move in progress (Skip cancels it, or it would keep dragging the camera to the old scene)
 local function camTo(pos, look, dur)
 	if not playing then return end
+	if camTween then camTween:Cancel(); camTween = nil end
 	local cf = CFrame.lookAt(pos, look)
 	if not dur or dur <= 0 then camera.CFrame = cf return end
-	tween(camera, dur, { CFrame = cf }, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut)
+	camTween = tween(camera, dur, { CFrame = cf }, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut)
 end
 
 -- letterbox + subtitle + title + skip
@@ -68,7 +75,7 @@ subtitle.TextColor3 = Color3.new(1, 1, 1); subtitle.Text = ""; subtitle.Parent =
 local title = Instance.new("TextLabel"); title.BackgroundTransparency = 1; title.AnchorPoint = Vector2.new(0.5, 0.5)
 title.Position = UDim2.fromScale(0.5, 0.42); title.Size = UDim2.new(0.8, 0, 0.2, 0); title.TextScaled = true; title.ZIndex = 60
 title.FontFace = Font.new("rbxasset://fonts/families/FredokaOne.json"); title.TextColor3 = Color3.fromRGB(255, 225, 120)
-title.Text = "ROLL FOR AN HEIGHT"; title.TextTransparency = 1; title.Parent = gui
+title.Text = "ROLL FOR A HEIGHT"; title.TextTransparency = 1; title.Parent = gui
 local tStroke = Instance.new("UIStroke"); tStroke.Thickness = 5; tStroke.Color = Color3.fromRGB(80, 40, 10); tStroke.Transparency = 1; tStroke.Parent = title
 local tagline = title:Clone(); tagline.Text = "Roll for your height. Prove them wrong."; tagline.Position = UDim2.fromScale(0.5, 0.56)
 tagline.Size = UDim2.new(0.7, 0, 0.06, 0); tagline.TextColor3 = Color3.new(1, 1, 1); tagline.Parent = gui
@@ -77,7 +84,7 @@ flash.BackgroundTransparency = 1; flash.BorderSizePixel = 0; flash.ZIndex = 55; 
 local skip = Instance.new("TextButton"); skip.AnchorPoint = Vector2.new(1, 1); skip.Position = UDim2.new(1, -20, 1, -20)
 skip.Size = UDim2.fromOffset(110, 38); skip.BackgroundColor3 = Color3.fromRGB(15, 15, 18); skip.BackgroundTransparency = 0.2
 skip.TextColor3 = Color3.new(1, 1, 1); skip.Text = "Skip  >>"; skip.ZIndex = 70
-skip.FontFace = Font.new("rbxasset://fonts/families/Sarpanch.json", Enum.FontWeight.Bold); skip.TextSize = 18; skip.Parent = gui
+skip.FontFace = Font.new("rbxasset://fonts/families/Sarpanch.json", Enum.FontWeight.Bold); skip.TextSize = 18; skip.Visible = false; skip.Parent = gui
 Instance.new("UICorner", skip).CornerRadius = UDim.new(0, 6)
 local skStroke = Instance.new("UIStroke"); skStroke.Color = Color3.fromRGB(200, 200, 205); skStroke.Transparency = 0.4; skStroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border; skStroke.Parent = skip
 
@@ -470,6 +477,7 @@ local function finish()
 	for _, c in ipairs(conns) do c:Disconnect() end
 	tween(black, 0.3, { BackgroundTransparency = 0 })
 	task.wait(0.35)
+	if camTween then camTween:Cancel(); camTween = nil end
 	scene:Destroy()
 	tint:Destroy()
 	hrp.Anchored = wasAnchored
@@ -568,6 +576,7 @@ local function story()
 	run(0.18, function(a) setLid(-1.9 * (1 - a)) end)
 	dust:Emit(40)
 	for i = 1, 8 do
+		if not playing then break end
 		camera.CFrame = camera.CFrame * CFrame.new(math.random(-10, 10) / 25, math.random(-10, 10) / 25, 0)
 		task.wait(0.03)
 	end
@@ -615,7 +624,14 @@ local function story()
 	task.wait(2.6)
 end
 
--- Anyone can skip the intro with the Skip button. (In Studio you can also press K.)
+-- don't start the story under the loading screen (ReplicatedFirst.LoadingScreen sets this when it has faded)
+do
+	local waited = 0
+	while not player:GetAttribute("LoadingScreenDone") and waited < 45 do waited += task.wait(0.1) end
+end
+
+-- Anyone can skip the intro with the Skip button, right from the start. (In Studio you can also press K.)
+skip.BackgroundTransparency = 0.2; skip.TextTransparency = 0; skStroke.Transparency = 0.4
 skip.Visible = true
 skip.Activated:Connect(function() task.spawn(finish) end)
 if RunService:IsStudio() then

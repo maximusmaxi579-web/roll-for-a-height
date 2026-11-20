@@ -137,7 +137,7 @@ local function playLaunch(rocket, toMoon)
 	if hum then camera.CameraSubject = hum end
 	task.wait(0.2)
 	tween(black, 0.8, { BackgroundTransparency = 1 })
-	countLabel.Text = toMoon and "Welcome to the Moon!" or "Welcome back!"
+	countLabel.Text = toMoon and "Welcome to the Moon!" or "Welcome back to Sky Islands!"
 	countLabel.Size = UDim2.fromOffset(700, 80)
 	countLabel.TextTransparency = 0; stroke.Transparency = 0
 	task.delay(2, function()

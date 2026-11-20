@@ -29,9 +29,12 @@ local function heightIndex(player)
 	local h = Heights.ByName[player:GetAttribute("Height") or ""] or Heights.List[1]
 	return math.floor(h.Scale * 1000 + 0.5)
 end
+-- older saves stored the list position; this is the list as it was then (new heights such as Zeus were added later)
+local LEGACY_ORDER = { "Average", "Tall", "Lanky", "Big", "Huge", "Towering", "Giant", "Mega", "Titan", "Behemoth",
+	"Colossal", "Goliath", "Hercules", "Skyscraper", "Atomic" }
 local function heightFromValue(v)
 	v = tonumber(v) or 0
-	if v < 100 then return Heights.List[math.clamp(math.floor(v), 1, #Heights.List)] end -- older saves stored the list position
+	if v < 100 then return Heights.ByName[LEGACY_ORDER[math.clamp(math.floor(v), 1, #LEGACY_ORDER)]] or Heights.List[1] end
 	local best, bestDiff = nil, math.huge
 	for _, h in ipairs(Heights.List) do
 		local d = math.abs(h.Scale * 1000 - v)

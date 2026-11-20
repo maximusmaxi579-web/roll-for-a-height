@@ -1,6 +1,7 @@
 --[[ Admin chat commands for heights.
   /height <name> [player|me|all]   give a height (any height, bigger or smaller)
   /roll <name> [player|me|all]     the next roll lands on that height (with the real roll + cutscene)
+  /jackpot [player|me|all]         play the Casino Box jackpot celebration (green aura + dance)
   /reset [player|me|all]           back to Average
   /heights                         list every height
   /cutscene <name>                 play a height's roll cutscene for yourself
@@ -84,6 +85,14 @@ handlers.roll = function(player, args)
 	local force = script.Parent:WaitForChild("HeightRNGServer"):WaitForChild("AdminForceRoll")
 	for _, p in ipairs(targets) do force:Invoke(p, h.Name) end
 	say(player, string.format("Next roll for %s will be %s. Press Roll!", names(targets), h.Name))
+end
+
+handlers.jackpot = function(player, args)
+	local targets = findTargets(player, args[1])
+	if #targets == 0 then say(player, "No player matches '" .. tostring(args[1]) .. "'.") return end
+	local fn = script.Parent:WaitForChild("HeightRNGServer"):WaitForChild("AdminJackpot")
+	for _, p in ipairs(targets) do fn:Invoke(p) end
+	say(player, "JACKPOT for " .. names(targets) .. "!")
 end
 
 handlers.reset = function(player, args)

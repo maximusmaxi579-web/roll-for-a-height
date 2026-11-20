@@ -8,25 +8,41 @@ Gear.SlotLetter = { Head = "H", Back = "B", Right = "R", Left = "L" }
 Gear.SlotName = { Head = "Head", Back = "Back", Right = "Right hand", Left = "Left hand" }
 
 Gear.List = {
-	-- right hand
-	{ Name = "Lucky Dice",      Slot = "Right", Luck = 1.05, Color = Color3.fromRGB(245, 245, 245),
-	  Desc = "A big blocky die. Roll it before you roll!", Recipe = { { "Tall", 2 } } },
-	-- head
-	{ Name = "Golden Crown",    Slot = "Head", Luck = 1.30, Color = Color3.fromRGB(255, 205, 60),
-	  Desc = "Royalty rolls better.", Recipe = { { "Huge", 1 }, { "Towering", 1 } } },
 	-- back
-	{ Name = "Casino Box",      Slot = "Back", Luck = 1.10, Color = Color3.fromRGB(220, 40, 50),
-	  Desc = "A lucky slot machine strapped to your back. Jackpot!", Recipe = { { "Tall", 3 }, { "Lanky", 2 } } },
-	{ Name = "Jetpack",         Slot = "Back", Luck = 1.15, Color = Color3.fromRGB(170, 175, 185),
-	  Desc = "Twin rocket tanks. Looks fast, rolls lucky.", Recipe = { { "Lanky", 3 }, { "Big", 1 } } },
+	-- Luck Backpack: x1.25 luck. (Its Recipe is still a placeholder: the requested ingredients - Rare x3, Divinus x2,
+	-- Crystallized x1 - aren't heights in this game.)
+	{ Name = "Luck Backpack", Slot = "Back", Luck = 1.25, Color = Color3.fromRGB(80, 255, 120), Stack = true, -- (can be crafted again and again: 5 make a Frozen Backpack)
+	  Desc = "A sturdy little pack stuffed with luck.", Recipe = { { "Tall", 3 }, { "Lanky", 2 }, { "Big", 1 } },
+	  TitleColor = Color3.fromRGB(80, 255, 120) },
+	-- Frozen Backpack: made from 5 Luck Backpacks (a gear ingredient: Gear = true)
+	{ Name = "Frozen Backpack", Slot = "Back", Luck = 1.40, Color = Color3.fromRGB(140, 220, 255),
+	  Desc = "Five Luck Backpacks frozen into one. Ice-cold luck.", Recipe = { { "Luck Backpack", 5, Gear = true } },
+	  TitleColor = Color3.fromRGB(140, 220, 255) },
+	-- right hand
+	{ Name = "Jackpot Gauntlet", Slot = "Right", Luck = 2.75, Color = Color3.fromRGB(255, 200, 60),
+	  Desc = "Spins on every roll. Hit 7-7-7 for x7 luck on your next roll!", Recipe = { { "Average", 777 }, { "Tall", 77 }, { "Mega", 7 } },
+	  TitleColor = Color3.fromRGB(255, 200, 60) },
 }
 
 Gear.ByName = {}
 for i, g in ipairs(Gear.List) do g.Index = i; Gear.ByName[g.Name] = g end
 
-function Gear.CanCraft(gear, inv)
+-- how many of a gear you own (owned[name] is true for one, or a number for stackable gear like the Luck Backpack)
+function Gear.Count(owned, name)
+	local v = owned and owned[name]
+	if v == true then return 1 end
+	return tonumber(v) or 0
+end
+
+-- how many of a recipe ingredient you have: heights from your storage, or gear you own (r.Gear)
+function Gear.Have(r, inv, owned)
+	if r.Gear then return Gear.Count(owned, r[1]) end
+	return (inv and inv[r[1]]) or 0
+end
+
+function Gear.CanCraft(gear, inv, owned)
 	for _, r in ipairs(gear.Recipe) do
-		if (inv[r[1]] or 0) < r[2] then return false end
+		if Gear.Have(r, inv, owned) < r[2] then return false end
 	end
 	return true
 end

@@ -2,27 +2,51 @@
 -- Edit this list to add/remove heights; keep it sorted from most common to rarest.
 local Heights = {}
 
+-- heights with a styled title (gradient letters, outline, glow, shine) take it from their aura's config
+local Arcane = require(script.Parent:WaitForChild("ArcaneDarkConfig"))
+local Aquatic = require(script.Parent:WaitForChild("AquaticConfig"))
+local Zeus = require(script.Parent:WaitForChild("ZeusConfig"))
+local Vortex = require(script.Parent:WaitForChild("VortexConfig"))
+
 Heights.List = {
 	{ Name = "Average",    Chance = 2,      Scale = 1.00, Color = Color3.fromRGB(255, 255, 255) },
 	{ Name = "Tall",       Chance = 4,      Scale = 1.13, Color = Color3.fromRGB(190, 225, 170) },
-	{ Name = "Lanky",      Chance = 6,      Scale = 1.25, Color = Color3.fromRGB(150, 205, 255) },
+	{ Name = "Lanky",      Chance = 6,      Scale = 1.25, Color = Color3.fromRGB(150, 205, 255), Title = Aquatic.Title }, -- "lanky" in water blues
 	{ Name = "Big",        Chance = 16,     Scale = 1.44, Color = Color3.fromRGB(110, 235, 110) },
 	{ Name = "Huge",       Chance = 32,     Scale = 1.63, Color = Color3.fromRGB(80, 220, 210) },
 	{ Name = "Towering",   Chance = 100,    Scale = 1.94, Color = Color3.fromRGB(255, 225, 90) },
 	{ Name = "Giant",      Chance = 250,    Scale = 2.25, Color = Color3.fromRGB(255, 150, 50) },
 	{ Name = "Mega",       Chance = 777,    Scale = 2.75, Color = Color3.fromRGB(255, 120, 180) },
-	{ Name = "Titan",      Chance = 1500,   Scale = 3.25, Color = Color3.fromRGB(255, 70, 70) },
-	{ Name = "Behemoth",   Chance = 5000,   Scale = 3.88, Color = Color3.fromRGB(180, 110, 255), Font = "Creepster" },
+	-- futuristic italic title: pale pink-white, coral towards the bottom, strong red glow
+	{ Name = "Titan",      Chance = 1500,   Scale = 3.25, Color = Color3.fromRGB(255, 229, 234), Font = "TitilliumWeb", FontStyle = "Italic",
+	  Glow = Color3.fromRGB(255, 38, 63), Gradient = ColorSequence.new(Color3.fromRGB(255, 246, 248), Color3.fromRGB(255, 120, 132)) },
+	{ Name = "Behemoth",   Chance = 5000,   Scale = 3.88, Color = Color3.fromRGB(180, 110, 255), Title = Arcane.Title }, -- engraved violet lettering
 	{ Name = "Colossal",   Chance = 10000,  Scale = 4.75, Color = Color3.fromRGB(255, 215, 80), Font = "LuckiestGuy" },
-	{ Name = "Goliath",    Chance = 10000,  Scale = 3.478, Color = Color3.fromRGB(205, 125, 60), Font = "Fondamento" },
+	{ Name = "Goliath",    Chance = 10000,  Scale = 6.087, Color = Color3.fromRGB(205, 125, 60), Font = "Fondamento" },
 	{ Name = "Hercules",   Chance = 50000,  Scale = 8.696, Color = Color3.fromRGB(255, 190, 50), Font = "GrenzeGotisch" },
-	{ Name = "Skyscraper", Chance = 100000,  Scale = 6.00, Color = Color3.fromRGB(120, 230, 255), Rainbow = true, Font = "Michroma" },
+	{ Name = "Skyscraper", Chance = 100000,  Scale = 13.044, Color = Color3.fromRGB(215, 255, 255), Font = "PermanentMarker", Glow = Color3.fromRGB(0, 225, 255) },
+	-- the king of the gods: 79 ft tall, golden lightning; ivory-gold-amber italic serif title
+	{ Name = "Zeus",       Chance = 1000000, Scale = 948 / 69, Color = Color3.fromRGB(255, 196, 50), Title = Zeus.Title },
+	-- an ancient prison breaking open: 85 ft tall, ruined pillars above the skyline; frosted-silver carved title
+	{ Name = "Vortex",     Chance = 5000000, Scale = 1020 / 69, Color = Color3.fromRGB(176, 214, 245), Title = Vortex.Title },
+	-- the rarest of all: shrunk down to 1 ft 1 in (13 inches); blue letters with a red glow, like its atom
+	{ Name = "Atomic",     Chance = 150000000, Scale = 13 / 69, Color = Color3.fromRGB(110, 175, 255), Font = "Michroma", Glow = Color3.fromRGB(255, 45, 55) },
 }
 
 Heights.ByName = {}
 for i, h in ipairs(Heights.List) do
 	h.Index = i
 	Heights.ByName[h.Name] = h
+	-- a Title style also sets the name's font, its top-to-bottom gradient and its outline everywhere
+	local T = h.Title
+	if T then
+		h.Font = h.Font or T.Font
+		h.FontWeight = h.FontWeight or T.FontWeight
+		h.FontStyle = h.FontStyle or T.FontStyle
+		h.Gradient = h.Gradient or ColorSequence.new({
+			ColorSequenceKeypoint.new(0, T.Top), ColorSequenceKeypoint.new(0.5, T.Middle), ColorSequenceKeypoint.new(1, T.Bottom) })
+		h.Outline = h.Outline or T.Outline
+	end
 end
 
 Heights.RollCooldown = 1.0      -- seconds between rolls
@@ -51,11 +75,51 @@ function Heights.Format(scale)
 end
 
 -- Special fonts for the rarest heights (nil = use the normal font)
+-- Glow = an outline colour used instead of the dark outline (Skyscraper: icy letters with a cyan glow)
 function Heights.FontFor(h)
 	if h and h.Font then
-		return Font.new("rbxasset://fonts/families/" .. h.Font .. ".json", Enum.FontWeight.Bold)
+		return Font.new("rbxasset://fonts/families/" .. h.Font .. ".json", h.FontWeight and Enum.FontWeight[h.FontWeight] or Enum.FontWeight.Bold,
+			h.FontStyle == "Italic" and Enum.FontStyle.Italic or Enum.FontStyle.Normal)
 	end
 	return nil
+end
+
+-- The look of a height's name everywhere (HUD, inventory, collections, player list): its colour, its own font
+-- (or the HUD's Source Sans), a soft dark outline, or a bright glow outline for heights with a Glow colour.
+-- onLight = true on light/white backgrounds: the outline is made solid so pale names stay readable.
+Heights.DefaultFont = Font.new("rbxasset://fonts/families/SourceSansPro.json", Enum.FontWeight.Regular)
+function Heights.Style(label, h, onLight)
+	label.FontFace = Heights.FontFor(h) or Heights.DefaultFont
+	label.TextColor3 = h.Color
+	local st = label:FindFirstChild("HeightStroke") or Instance.new("UIStroke")
+	st.Name = "HeightStroke"
+	st.ApplyStrokeMode = Enum.ApplyStrokeMode.Contextual
+	if h.Glow then
+		st.Color = h.Glow; st.Thickness = 2.5; st.Transparency = 0
+	elseif h.Outline then -- a solid coloured outline (titled heights: Lanky's navy, Behemoth's purple, Zeus's bronze)
+		st.Color = h.Outline; st.Thickness = 2; st.Transparency = 0
+	else
+		st.Color = Color3.new(0, 0, 0); st.Thickness = 1.5; st.Transparency = onLight and 0 or 0.45
+	end
+	st.Parent = label
+	-- a top-to-bottom colour gradient on the letters (e.g. Titan: bright pink-white to coral)
+	local gr = label:FindFirstChild("HeightGradient")
+	if h.Gradient then
+		gr = gr or Instance.new("UIGradient")
+		gr.Name = "HeightGradient"; gr.Rotation = 90; gr.Color = h.Gradient; gr.Parent = label
+		label.TextColor3 = Color3.new(1, 1, 1)
+	elseif gr then
+		gr:Destroy()
+	end
+end
+
+-- Rarity tier shown in Collections: Atomic, Vortex and Zeus are MYTHIC, Hercules / Goliath / Skyscraper are
+-- LEGENDARY, and the rest are COMMON, RARE or EPIC by their odds.
+Heights.Tiers = { Atomic = "MYTHIC", Vortex = "MYTHIC", Zeus = "MYTHIC", Hercules = "LEGENDARY", Goliath = "LEGENDARY", Skyscraper = "LEGENDARY" }
+function Heights.TierOf(h)
+	if Heights.Tiers[h.Name] then return Heights.Tiers[h.Name] end
+	if h.Chance <= 6 then return "COMMON" elseif h.Chance <= 250 then return "RARE" end
+	return "EPIC"
 end
 
 function Heights.FormatChance(n)
