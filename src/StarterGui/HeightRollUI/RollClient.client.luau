@@ -125,7 +125,7 @@ local function showHeight(h, lucky)
 	result.Title.FontFace = Heights.FontFor(h) or defaultTitleFont
 	result.Title.TextColor3 = h.Rainbow and Color3.new(1, 1, 1) or h.Color
 	setRainbow(result.Title, h.Rainbow); glowFor(result.Title, h)
-	result.Chance.Text = Heights.FormatChance(h.Chance)
+	result.Chance.Text = Heights.FormatChance(h.Chance) .. (h.Limited and ("  \u{00B7}  " .. Heights.LimitedText(h)) or "")
 	result.HeightText.Text = Heights.Format(h.Scale)
 	result.Lucky.Visible = lucky and true or false
 end
@@ -158,6 +158,7 @@ end
 local function setToggle(btn, name, on)
 	btn.Label.Text = name .. " : " .. (on and "ON" or "OFF")
 	btn.Label.TextColor3 = on and Color3.fromRGB(20, 140, 55) or Color3.fromRGB(18, 20, 26)
+	local icon = btn:FindFirstChild("Icon"); if icon then icon.ImageColor3 = btn.Label.TextColor3 end
 	for _, c in ipairs(btn.Corners:GetChildren()) do
 		c.BackgroundColor3 = on and Color3.fromRGB(20, 140, 55) or Color3.fromRGB(18, 20, 26)
 	end
@@ -4441,7 +4442,82 @@ local function goliathShadow(h)
 	return ok and played
 end
 
+-- the 4-second aura reveal (black, blue edge glow, cyan flash, your character) before some heights' cutscenes;
+-- which heights is set in the AuraReveal module
+local function auraReveal(h, quickRoll)
+	local ok, err = pcall(function()
+		local AR = require(script:WaitForChild("AuraReveal"))
+		if AR.shouldPlay(h, quickRoll) then AR.play(h, { bar = bar, cur = cur, sfx = sfx }) end
+	end)
+	if not ok then warn("[Aura reveal] " .. tostring(err)) end
+end
+
+-- Hercules' own 6-second aura reveal (HerculesReveal module); it replaces the old Hercules cutscene
+local function herculesReveal(h)
+	local ok, played = pcall(function()
+		return require(script:WaitForChild("HerculesReveal")).play(h, { sfx = sfx, STAGE_ORIGIN = STAGE_ORIGIN })
+	end)
+	if not ok then warn("[Hercules reveal] " .. tostring(played)) end
+	return ok and played
+end
+
+-- heights that only get the short aura reveal, not their own (main) cutscene
+local NO_MAIN_CUTSCENE = { Mega = true, Titan = true, Behemoth = true, Colossal = true }
+
+-- Giant's "Ankle Breaker" (GiantCourt module): first person on an indoor court; it replaces the old Giant cutscene
+local function giantCourt(h)
+	local ok, played = pcall(function()
+		return require(script:WaitForChild("GiantCourt")).play(h, { sfx = sfx, STAGE_ORIGIN = STAGE_ORIGIN, Heights = Heights })
+	end)
+	if not ok then warn("[Giant court] " .. tostring(played)) end
+	return ok and played
+end
+
+-- Zeus's 12-second reveal (ZeusReveal module): it replaces the old Zeus cutscene
+local function zeusReveal(h)
+	local ok, played = pcall(function()
+		return require(script:WaitForChild("ZeusReveal")).play(h, { sfx = sfx, STAGE_ORIGIN = STAGE_ORIGIN, Heights = Heights })
+	end)
+	if not ok then warn("[Zeus reveal] " .. tostring(played)) end
+	return ok and played
+end
+
+-- Lagann's 25-second first-person discovery scene (LagannReveal module)
+local function lagannReveal(h)
+	local ok, played = pcall(function()
+		return require(script:WaitForChild("LagannReveal")).play(h, { sfx = sfx, STAGE_ORIGIN = STAGE_ORIGIN, Heights = Heights })
+	end)
+	if not ok then warn("[Lagann reveal] " .. tostring(played)) end
+	return ok and played
+end
+
+-- Arc Gurren Lagann's 20-second galaxy cutscene (ArcReveal module)
+local function arcReveal(h)
+	local ok, played = pcall(function()
+		return require(script:WaitForChild("ArcReveal")).play(h)
+	end)
+	if not ok then warn("[Arc Gurren Lagann reveal] " .. tostring(played)) end
+	return ok and played
+end
+
+-- Gurren Lagann's cutscene with Darkestman and Simon in the desert (GurrenReveal module)
+local function gurrenReveal(h)
+	local ok, played = pcall(function()
+		return require(script:WaitForChild("GurrenReveal")).play(h, { sfx = sfx, STAGE_ORIGIN = STAGE_ORIGIN, Heights = Heights })
+	end)
+	if not ok then warn("[Gurren Lagann reveal] " .. tostring(played)) end
+	return ok and played
+end
+
 local function cutscene(h)
+	if h.Name == "Arc Gurren Lagann" and arcReveal(h) then return end
+	if h.Name == "Gurren Lagann" and gurrenReveal(h) then return end
+	if h.Name == "Lagann" and lagannReveal(h) then return end
+	if h.Name == "Hercules" and herculesReveal(h) then return end
+	if h.Name == "Zeus" and zeusReveal(h) then return end -- (if it can't play, the old scene plays instead) -- (if it can't play, the old scene plays instead)
+	auraReveal(h)
+	if NO_MAIN_CUTSCENE[h.Name] then return end
+	if h.Name == "Giant" and giantCourt(h) then return end -- (if it can't play, the old Giant scene plays instead)
 	if h.Name == "Atomic" then return atomicLegend(h) end
 	if h.Name == "Skyscraper" then return skyscraperLegend(h) end
 	if h.Name == "Goliath" then if goliathShadow(h) then return end; return goliathCutscene(h) end -- (the old scene is the fallback)
@@ -4783,7 +4859,7 @@ local function doRoll()
 	local h = Heights.ByName[res.name]
 	if not quickOn then spin() end
 	stopRollSound()
-	if h.Chance >= Heights.CutsceneAt then cutscene(h) end
+	if h.Chance >= Heights.CutsceneAt then cutscene(h) else auraReveal(h, quickOn) end -- (commons: the aura reveal)
 	-- a little pop as the result lands (higher pitch for lucky rolls)
 	sfx("hit", 0.35, res.lucky and 1.6 or 1.35)
 	showHeight(h, res.lucky)
@@ -4829,8 +4905,38 @@ choice.Delete.Activated:Connect(function()
 	DeleteRE:FireServer()
 	showChoice(false); result.Visible = false
 end)
-quickBtn.Activated:Connect(function() quickOn = not quickOn; setToggle(quickBtn, "Quick roll", quickOn) end)
+-- Auto roll and Quick roll are game passes (IDs and the prices shown in HeightRNG.Passes; free while an ID is 0).
+-- Without the pass the button shows its price and opens the purchase prompt; buying unlocks it straight away.
+local Passes = require(ReplicatedStorage:WaitForChild("HeightRNG"):WaitForChild("Passes"))
+local MarketplaceService = game:GetService("MarketplaceService")
+local function owns(key)
+	return (Passes[key] or 0) == 0 or Players.LocalPlayer:GetAttribute(key .. "Pass") == true
+end
+local function showLocked(btn, name, key, on)
+	if owns(key) then setToggle(btn, name, on)
+	else
+		setToggle(btn, name, false)
+		btn.Label.Text = name .. " : R$" .. tostring(Passes[key .. "Price"] or "")
+	end
+end
+local function showQuick() showLocked(quickBtn, "Quick roll", "QuickRoll", quickOn) end
+local function showAuto() showLocked(autoBtn, "Auto roll", "AutoRoll", autoOn) end
+local prompted = {} -- (only a purchase made right now switches the feature on; owning it from before doesn't)
+local function promptPass(key)
+	prompted[key] = true
+	pcall(function() MarketplaceService:PromptGamePassPurchase(Players.LocalPlayer, Passes[key]) end)
+end
+quickBtn.Activated:Connect(function()
+	if not owns("QuickRoll") then promptPass("QuickRoll") return end
+	quickOn = not quickOn; showQuick()
+end)
+Players.LocalPlayer:GetAttributeChangedSignal("QuickRollPass"):Connect(function()
+	if owns("QuickRoll") and prompted.QuickRoll then quickOn = true end -- (just bought it: switch it on)
+	showQuick()
+end)
+Players.LocalPlayer:GetAttributeChangedSignal("AutoRollPass"):Connect(showAuto)
 autoBtn.Activated:Connect(function()
+	if not owns("AutoRoll") then promptPass("AutoRoll") return end
 	autoOn = not autoOn
 	setToggle(autoBtn, "Auto roll", autoOn)
 	Players.LocalPlayer:SetAttribute("AutoRolling", autoOn or nil) -- (FishingClient: "Turn off Auto roll to fish!")
@@ -4885,7 +4991,7 @@ rescale()
 local st = GetStateRF:InvokeServer()
 if st then rolls = st.rolls; equipped = st.equipped end
 updateCounter(); updateCurrent()
-setToggle(autoBtn, "Auto roll", false); setToggle(quickBtn, "Quick roll", false)
+showAuto(); showQuick()
 
 -- Studio only: preview a cutscene without rolling.
 -- In the command bar during a playtest (Client view):

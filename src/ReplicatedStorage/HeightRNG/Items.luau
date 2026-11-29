@@ -12,10 +12,23 @@ Items.List = {
 	  Desc = "x2 luck on every roll for 3 minutes.", Use = "Luck", Mult = 2, Duration = 180 },
 	{ Name = "2x Roll Potion", Category = "Potion", Weight = 10, Rarity = "Epic", Color = Color3.fromRGB(95, 150, 255),
 	  Desc = "Every roll rolls twice for 3 minutes - you keep both heights.", Use = "Double", Duration = 180 },
-	{ Name = "Fish", Category = "Catch", Weight = 50, Rarity = "Common", Color = Color3.fromRGB(90, 165, 235),
+	{ Name = "Fish", Category = "Catch", Weight = 35, Rarity = "Common", Color = Color3.fromRGB(90, 165, 235),
 	  Desc = "A fresh catch from under the island. Smells fishy." },
-	{ Name = "Old Boot", Category = "Catch", Weight = 25, Rarity = "Common", Color = Color3.fromRGB(150, 105, 70),
+	{ Name = "Old Boot", Category = "Catch", Weight = 20, Rarity = "Common", Color = Color3.fromRGB(150, 105, 70),
 	  Desc = "Somebody lost this off the edge. Still soggy." },
+	-- fish species (models in ReplicatedStorage.FishingModels, sell prices in HeightRNG.Rods.SellPrice)
+	{ Name = "Salmon", Category = "Catch", Weight = 25, Rarity = "Common", Color = Color3.fromRGB(236, 140, 118),
+	  Desc = "Pink, strong and always swimming upstream." },
+	{ Name = "Clownfish", Category = "Catch", Weight = 18, Rarity = "Common", Color = Color3.fromRGB(255, 125, 30),
+	  Desc = "Small, stripy and very proud of it." },
+	{ Name = "Tuna", Category = "Catch", Weight = 12, Rarity = "Rare", Color = Color3.fromRGB(70, 100, 160),
+	  Desc = "A big, fast fish from the deep sky below the island." },
+	{ Name = "Pufferfish", Category = "Catch", Weight = 9, Rarity = "Rare", Color = Color3.fromRGB(232, 205, 120),
+	  Desc = "Puffs up when it's scared. Don't poke it." },
+	{ Name = "Swordfish", Category = "Catch", Weight = 4, Rarity = "Epic", Color = Color3.fromRGB(80, 110, 170),
+	  Desc = "It came up fighting, nose first." },
+	{ Name = "Golden Koi", Category = "Catch", Weight = 2, Rarity = "Epic", Color = Color3.fromRGB(255, 200, 50),
+	  Desc = "A shining legend of the sky waters. Very lucky." },
 }
 
 -- Inventory > Items groups cards under these headings, in this order (add a category here, then use it above)
@@ -44,11 +57,15 @@ for i, it in ipairs(Items.List) do
 	total += it.Weight
 end
 
--- a random catch, by weight
-function Items.Catch(rng)
-	local r = (rng and rng:NextNumber() or math.random()) * total
+-- a random catch, by weight; luck (from your rod) multiplies the weight of everything that isn't Common
+function Items.Catch(rng, luck)
+	luck = luck or 1
+	local function w(it) return it.Rarity == "Common" and it.Weight or it.Weight * luck end
+	local sum = 0
+	for _, it in ipairs(Items.List) do sum += w(it) end
+	local r = (rng and rng:NextNumber() or math.random()) * sum
 	for _, it in ipairs(Items.List) do
-		r -= it.Weight
+		r -= w(it)
 		if r <= 0 then return it end
 	end
 	return Items.List[1]

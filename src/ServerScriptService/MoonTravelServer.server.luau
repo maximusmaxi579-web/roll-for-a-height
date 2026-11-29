@@ -11,7 +11,7 @@ local moonArrival = moon:WaitForChild("Arrival")
 local FLIGHT_TIME = 5.5
 local busy = {}
 
--- you have to be at least 30 ft tall to fly to the Moon (the trip back is always allowed)
+-- you have to be at least 30 ft tall to fly to Mars (the old Moon area, turned into Mars) (the trip back is always allowed)
 local Heights = require(ReplicatedStorage:WaitForChild("HeightRNG"):WaitForChild("Heights"))
 local REQUIRED_INCHES = 30 * 12
 local TripDenied = ReplicatedStorage.MoonTravel:FindFirstChild("TripDenied") or Instance.new("RemoteEvent")
@@ -41,7 +41,7 @@ local function travel(player, rocket, groundPos, toMoon)
 	if toMoon then
 		local ok, h = tallEnough(player)
 		if not ok then
-			TripDenied:FireClient(player, "You need to be 30 ft or taller to fly to the Moon! (You are " .. Heights.Format(h.Scale) .. ")")
+			TripDenied:FireClient(player, "You need to be 30 ft or taller to fly to Mars! (You are " .. Heights.Format(h.Scale) .. ")")
 			return
 		end
 	end

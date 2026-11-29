@@ -6,9 +6,14 @@ local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 
 local POSES = {
-	Hercules = "rbxassetid://126107509863825",
-	Skyscraper = "rbxassetid://125577511330799",
+	-- Hercules = "rbxassetid://126107509863825", -- (removed: Hercules stands normally)
+	-- Skyscraper = "rbxassetid://125577511330799", -- (removed: Skyscraper stands normally)
 }
+-- Zeus: only when an uploaded animation is set in ZeusConfig.Pose (otherwise ZeusClient poses him on every screen)
+do
+	local ok, Z = pcall(function() return require(game:GetService("ReplicatedStorage"):WaitForChild("HeightRNG"):WaitForChild("ZeusConfig")) end)
+	if ok and Z.Pose and Z.Pose.Enabled and Z.Pose.AnimationId then POSES.Zeus = Z.Pose.AnimationId end
+end
 local STILL_DELAY = 0.8 -- seconds of standing still before the pose starts
 local FADE_IN, FADE_OUT = 0.5, 0.25
 

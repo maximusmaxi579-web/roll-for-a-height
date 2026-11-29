@@ -55,7 +55,7 @@ return {
 	},
 
 	Ground = {
-		Enabled = true,
+		Enabled = false, -- (no aura on the ground under anyone's feet)
 		MistRate = 6, -- mist puffs per second
 		SparkRate = 3, -- sparks drifting up per second
 		RibbonCount = 3, -- thin energy ribbons spiralling up from the feet

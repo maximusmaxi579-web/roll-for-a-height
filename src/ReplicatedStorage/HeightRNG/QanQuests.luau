@@ -1,0 +1,28 @@
+-- Qan's fishing quests, one after another (after the last one it starts again from the first).
+-- Match = the catches that count (nil = anything you reel in). Reward = coins. Lines are what Qan says.
+return {
+	{ Name = "First Catch", Goal = 10, Reward = 100,
+	  Offer = "Want some work? Catch me 10 things - fish, boots, anything - and I'll pay you 100 coins.",
+	  Accepted = "Deal! Cast off any edge or into any water. Come back when you've got 10.",
+	  Done = "Now that's a haul! Here's your 100 coins. I'll have more work for you." },
+	{ Name = "Salmon Run", Goal = 5, Reward = 200, Match = { "Salmon" },
+	  Offer = "The salmon are running! Bring me 5 Salmon and I'll pay you 200 coins.",
+	  Accepted = "Salmon like the deep water. Keep casting!",
+	  Done = "Five fat salmon - perfect. 200 coins, as promised." },
+	{ Name = "Old Boot Cleanup", Goal = 3, Reward = 150, Match = { "Old Boot" },
+	  Offer = "Somebody keeps throwing boots in my water. Fish out 3 Old Boots for 150 coins?",
+	  Accepted = "Funny how they always bite when you want a fish, huh?",
+	  Done = "The water's cleaner already. Here's 150 coins." },
+	{ Name = "Rare Waters", Goal = 3, Reward = 350, Match = { "Tuna", "Pufferfish" },
+	  Offer = "Now for something rarer: catch 3 Tuna or Pufferfish and I'll pay 350 coins.",
+	  Accepted = "A better rod from Finn helps with the rare ones.",
+	  Done = "Rare catches, every one! 350 coins for you." },
+	{ Name = "Big Game", Goal = 1, Reward = 600, Match = { "Swordfish" },
+	  Offer = "I've seen a Swordfish out there. Land one and it's 600 coins.",
+	  Accepted = "Hold on tight when it bites!",
+	  Done = "You actually landed a Swordfish! 600 coins - you earned it." },
+	{ Name = "The Golden Koi", Goal = 1, Reward = 1000, Match = { "Golden Koi" },
+	  Offer = "One last job. The legendary Golden Koi... catch one and I'll pay 1000 coins.",
+	  Accepted = "Nobody's caught one in years. Maybe you're the one.",
+	  Done = "A Golden Koi... I never thought I'd see one. 1000 coins! Come back for more work any time." },
+}

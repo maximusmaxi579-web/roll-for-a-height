@@ -37,8 +37,11 @@ for i, scene in ipairs(Config.Scenes) do
 		end
 		fig.HumanoidRootPart.Anchored = true
 		fig:PivotTo(CFrame.new(-7000 - i * 400, 2000, 7000)) -- out of the way while the aura is built
-		fig.Parent = workspace
+		-- scale it before it goes into the world: then every arm, leg and the head lands at its scaled joint straight away
+		-- (scaled in the world, this far from any player, they'd stay squashed against the body)
 		if scene.Size and scene.Size ~= 1 then fig:ScaleTo(scene.Size) end
+		for _, p in ipairs(fig:GetChildren()) do if p:IsA("BasePart") then p.Anchored = true end end -- (hold the pose)
+		fig.Parent = workspace
 		Auras.Apply(fig, h, {})
 		task.wait(1) -- (the aura is built a couple of frames after Apply)
 		-- the classic Roblox head (the default one is a smooth, rounded head that makes the faceless figure look like a blob),

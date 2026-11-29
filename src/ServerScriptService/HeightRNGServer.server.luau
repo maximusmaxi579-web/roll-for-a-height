@@ -25,7 +25,7 @@ local showCoinsAndQuest -- (defined below)
 local rng = Random.new()
 
 local function serialize(st)
-	return { rolls = st.rolls, equipped = st.equipped, seenIntro = st.seenIntro, inv = st.inv, gear = st.gear, worn = st.worn, found = st.found, items = st.items, effects = st.effects, copies = st.copies, nextId = st.nextId, coins = st.coins, quest = st.quest,
+	return { rolls = st.rolls, equipped = st.equipped, seenIntro = st.seenIntro, inv = st.inv, gear = st.gear, worn = st.worn, found = st.found, items = st.items, infCoins = st.infCoins, effects = st.effects, copies = st.copies, nextId = st.nextId, coins = st.coins, quest = st.quest, drills = st.drills, unlocks = st.unlocks, rods = st.rods, rod = st.rod,
 		playTime = (st.playTime or 0) + (os.clock() - (st.joinedClock or os.clock())) }
 end
 local function save(player)
@@ -145,6 +145,16 @@ local function makeTag(char, h)
 	sub.Size = UDim2.fromScale(1, 0.3); sub.Position = UDim2.fromScale(0, 0.7); sub.BackgroundTransparency = 1 -- a small gap under the name
 	sub.Text = Heights.Format(h.Scale); sub.TextScaled = true; sub.Font = Enum.Font.SourceSans
 	sub.TextColor3 = Color3.fromRGB(230, 230, 230); sub.Parent = bb
+	if h.Tagline then -- a small line under the name (Atomic: "The Smallest of All")
+		bb.Size = UDim2.fromOffset(220, 64)
+		t.Size = UDim2.fromScale(1, 0.48)
+		local tl = Instance.new("TextLabel"); tl.Name = "Tagline"
+		tl.Size = UDim2.fromScale(1, 0.24); tl.Position = UDim2.fromScale(0, 0.5); tl.BackgroundTransparency = 1
+		tl.Text = h.Tagline; tl.TextScaled = true; tl.Font = Enum.Font.SourceSansItalic
+		tl.TextColor3 = h.Color; tl.Parent = bb
+		local ts = Instance.new("UIStroke"); ts.Thickness = 1; ts.Transparency = 0.25; ts.Parent = tl
+		sub.Size = UDim2.fromScale(1, 0.22); sub.Position = UDim2.fromScale(0, 0.77)
+	end
 	bb.Parent = head
 end
 
@@ -860,8 +870,12 @@ Players.PlayerAdded:Connect(function(player)
 		effects = (data and data.effects) or {}, -- active potions: { Luck = os.time() it ends, Double = ... }
 		copies = (data and data.copies) or {}, -- one record per stored height (see syncCopies)
 		nextId = (data and data.nextId) or 1,
-		coins = (data and data.coins) or 0, -- Coins (Qan's quest pays them)
+		coins = (data and data.coins) or 0, infCoins = (data and data.infCoins) or nil, -- (admin /coins: infinite coins) -- Coins (Qan's quest pays them)
 		quest = data and data.quest or nil, -- Qan's fishing quest while you have it: { progress = catches so far }
+		drills = (data and data.drills) or {}, -- Simon's quest: drill parts found { ["1"] = true, ... }
+		unlocks = (data and data.unlocks) or {}, -- quest heights now in your rolls { Lagann = true }
+		rods = (data and data.rods) or {}, -- fishing rods bought at Finn's Upgrades shop { ["Gilded Gold"] = true }
+		rod = data and data.rod or nil, -- the rod you fish with (nil = Weathered Wood, the starter)
 		playTime = (data and data.playTime) or 0, joinedClock = os.clock(), -- seconds played before this visit
 		last = 0, pending = nil,
 	}
@@ -945,11 +959,111 @@ local function spinGauntlet(player, st)
 end
 
 ---------------------------------------------------------------- rolling + storage
+---------------------------------------------------------------- Simon's questline, part 2: Gurren Lagann
+-- After Lagann, Simon asks you to roll GURREN_ROLLS times and catch GURREN_FISH fish (counted from when you accept).
+-- Saved in st.unlocks (GurrenStart = your roll count when you accepted, GurrenFish = catches since);
+-- shown with the GurrenStarted / GurrenRolls / GurrenFish / GurrenUnlocked player attributes.
+local GURREN_ROLLS, GURREN_FISH = 250, 25
+local function gurrenProgress(st)
+	local u = st.unlocks or {}
+	if not u.GurrenStart then return 0, 0 end
+	return math.clamp((st.rolls or 0) - u.GurrenStart, 0, GURREN_ROLLS), math.clamp(u.GurrenFish or 0, 0, GURREN_FISH)
+end
+---------------------------------------------------------------- Simon's questline, part 3: Arc Gurren Lagann
+-- After Gurren Lagann, Simon asks you to roll ARC_ROLLS times and catch ARC_FISH fish (counted from when you accept).
+-- Saved in st.unlocks (ArcStart = your roll count when you accepted, ArcFish = catches since, ["Arc Gurren Lagann"]);
+-- shown with the ArcStarted / ArcRolls / ArcFish / ArcRollGoal / ArcFishGoal / ArcUnlocked player attributes.
+local ARC_ROLLS, ARC_FISH = 750, 50
+local function arcProgress(st)
+	local u = st.unlocks or {}
+	if not u.ArcStart then return 0, 0 end
+	return math.clamp((st.rolls or 0) - u.ArcStart, 0, ARC_ROLLS), math.clamp(u.ArcFish or 0, 0, ARC_FISH)
+end
+local function showArc(player, st)
+	local u = st.unlocks or {}
+	local r, f = arcProgress(st)
+	player:SetAttribute("ArcStarted", u.ArcStart ~= nil)
+	player:SetAttribute("ArcRolls", r); player:SetAttribute("ArcFish", f)
+	player:SetAttribute("ArcRollGoal", ARC_ROLLS); player:SetAttribute("ArcFishGoal", ARC_FISH)
+	player:SetAttribute("ArcUnlocked", u["Arc Gurren Lagann"] == true)
+end
+local function showGurren(player, st)
+	local u = st.unlocks or {}
+	local r, f = gurrenProgress(st)
+	player:SetAttribute("GurrenStarted", u.GurrenStart ~= nil)
+	player:SetAttribute("GurrenRolls", r); player:SetAttribute("GurrenFish", f)
+	player:SetAttribute("GurrenRollGoal", GURREN_ROLLS); player:SetAttribute("GurrenFishGoal", GURREN_FISH)
+	player:SetAttribute("GurrenUnlocked", u["Gurren Lagann"] == true)
+end
+
+---------------------------------------------------------------- storage space (how many heights you can keep)
+-- You start with STORAGE_START spaces; every roll needs one free. Buy STORAGE_STEP more at a time with coins (the
+-- price goes up each time: STORAGE_COST + STORAGE_COST_UP per space bought before). Saved in st.unlocks.StorageCap.
+-- Saves from before the limit keep everything: their limit starts at what they had, rounded up to the next STEP.
+-- Player attributes for the storage window: StorageUsed, StorageCap, StorageCost.
+local STORAGE_START, STORAGE_STEP = 100, 50
+local STORAGE_COST, STORAGE_COST_UP = 250, 150
+local function storageUsed(st)
+	local n = 0
+	for _, c in pairs(st.inv or {}) do n += c end
+	return n
+end
+local function storageCap(st)
+	st.unlocks = st.unlocks or {}
+	if not st.unlocks.StorageCap then
+		st.unlocks.StorageCap = math.max(STORAGE_START, math.ceil(storageUsed(st) / STORAGE_STEP) * STORAGE_STEP)
+	end
+	return st.unlocks.StorageCap
+end
+local function storageCost(st)
+	local bought = math.max(0, math.floor((storageCap(st) - STORAGE_START) / STORAGE_STEP))
+	return STORAGE_COST + STORAGE_COST_UP * bought
+end
+local function showStorage(player, st)
+	player:SetAttribute("StorageUsed", storageUsed(st))
+	player:SetAttribute("StorageCap", storageCap(st))
+	player:SetAttribute("StorageCost", storageCost(st))
+end
+task.spawn(function() -- (kept up to date: rolls, removals, crafting, gifts all change it)
+	while true do
+		for p, st in pairs(state) do if p.Parent then pcall(showStorage, p, st) end end
+		task.wait(1)
+	end
+end)
+local fullNotice = {}
+local BuyStorageRF = folder:FindFirstChild("BuyStorage") or Instance.new("RemoteFunction")
+BuyStorageRF.Name = "BuyStorage"; BuyStorageRF.Parent = folder
+BuyStorageRF.OnServerInvoke = function(player)
+	local st = state[player]
+	if not st then return false, "" end
+	local cost = storageCost(st)
+	if not st.infCoins then
+		if (st.coins or 0) < cost then return false, "You need " .. (cost - (st.coins or 0)) .. " more coins" end
+		st.coins -= cost
+	end
+	st.unlocks.StorageCap = storageCap(st) + STORAGE_STEP
+	showCoinsAndQuest(player, st)
+	showStorage(player, st)
+	task.spawn(save, player)
+	return true, "+" .. STORAGE_STEP .. " storage space"
+end
+Players.PlayerRemoving:Connect(function(p) fullNotice[p] = nil end)
+
 RollRF.OnServerInvoke = function(player)
 	local st = state[player]
 	if not st then return nil end
 	local now = os.clock()
 	if now - st.last < Heights.RollCooldown * 0.9 then return nil end
+	-- storage full: no roll (a message at most every 4 seconds, so Auto roll doesn't spam it)
+	if storageUsed(st) >= storageCap(st) then
+		showStorage(player, st)
+		if not fullNotice[player] or now - fullNotice[player] > 4 then
+			fullNotice[player] = now
+			local notify = folder:FindFirstChild("Notify")
+			if notify then notify:FireClient(player, string.format("Your storage is full (%d/%d)! Delete some heights or buy more space in Heights.", storageUsed(st), storageCap(st))) end
+		end
+		return nil
+	end
 	if player.Character and player.Character:FindFirstChild("Fishing Rod") then return nil end -- (no rolling while fishing)
 	st.last = now
 	player:SetAttribute("RollingUntil", workspace:GetServerTimeNow() + Heights.RollCooldown) -- (FishingServer: no fishing mid-roll)
@@ -963,7 +1077,7 @@ RollRF.OnServerInvoke = function(player)
 		st.gauntletBoost = nil
 		player:SetAttribute("GauntletBoost", nil)
 	end
-	local h = Heights.Roll(luck, rng)
+	local h = Heights.Roll(luck, rng, st.unlocks)
 	spinGauntlet(player, st)
 	-- admin /roll <height>: the next roll lands on the chosen height
 	if st.forced and Heights.ByName[st.forced] then
@@ -972,7 +1086,7 @@ RollRF.OnServerInvoke = function(player)
 	end
 	-- 2x Roll Potion: roll a second time; both go into storage, the better one is the result you see
 	if effectLeft(st, "Double") > 0 then
-		local h2 = Heights.Roll(luck, rng)
+		local h2 = Heights.Roll(luck, rng, st.unlocks)
 		if h2.Index > h.Index then h, h2 = h2, h end
 		addCopy(st, h2.Name, luck)
 		st.found[h2.Name] = true
@@ -982,6 +1096,13 @@ RollRF.OnServerInvoke = function(player)
 	st.pendingId = addCopy(st, h.Name, luck).id -- every roll goes into storage (Delete removes it)
 	st.found[h.Name] = true -- and is remembered forever in Collections
 	updateFoundStats(player)
+	if st.found.Atomic then player:SetAttribute("HasAtomic", true) end
+	if h.Name == "Atomic" then -- rolled Atomic: a white arrow to Simon's hole until you next talk to him (saved)
+		st.unlocks = st.unlocks or {}; st.unlocks.AtomicArrow = true
+		player:SetAttribute("AtomicArrow", true)
+	end
+	if st.unlocks and st.unlocks.GurrenStart then showGurren(player, st) end
+	if st.unlocks and st.unlocks.ArcStart then showArc(player, st) end
 	if h.Chance >= Heights.AnnounceAt then
 		AnnounceRE:FireAllClients(player.DisplayName, h.Name)
 	end
@@ -1195,12 +1316,24 @@ folder:WaitForChild("UseItem").OnServerInvoke = function(player, name)
 end
 
 ---------------------------------------------------------------- Coins + Qan's fishing quest
--- Talk to Qan -> he asks you to catch QUEST_GOAL things; bring them in and he pays QUEST_REWARD Coins (you can
--- take the quest again afterwards). Player attributes for the HUD: Coins, QuestProgress (nil = no quest), QuestGoal.
-local QUEST_GOAL, QUEST_REWARD = 10, 100
+-- Talk to Qan -> he gives you his next quest from HeightRNG.QanQuests (catch N things, or N of certain fish); bring
+-- them in and he pays its reward, then has the next one (after the last, it starts again). Your place in the chain is
+-- saved in st.unlocks.QanStep. Player attributes for the HUD: Coins, QuestProgress (nil = no quest), QuestGoal,
+-- QuestStep (which quest), QuestName.
+local QanQuests = require(folder:WaitForChild("QanQuests"))
+local function qanQuest(st)
+	local idx = (st.quest and st.quest.step) or (st.unlocks and st.unlocks.QanStep) or 1
+	if not QanQuests[idx] then idx = 1 end
+	return QanQuests[idx], idx
+end
+local QUEST_GOAL = QanQuests[1].Goal -- (kept for anything that reads it)
 showCoinsAndQuest = function(player, st)
-	player:SetAttribute("Coins", st.coins or 0)
-	player:SetAttribute("QuestGoal", QUEST_GOAL)
+	local q, idx = qanQuest(st)
+	player:SetAttribute("Coins", st.infCoins and 999999999 or (st.coins or 0))
+	player:SetAttribute("InfiniteCoins", st.infCoins == true or nil)
+	player:SetAttribute("QuestGoal", q.Goal)
+	player:SetAttribute("QuestStep", idx)
+	player:SetAttribute("QuestName", q.Name)
 	player:SetAttribute("QuestProgress", st.quest and st.quest.progress or nil)
 end
 local questBusy = {}
@@ -1211,15 +1344,23 @@ folder:WaitForChild("QuestAction").OnServerInvoke = function(player, action)
 	local ok, msg = false, "Unknown action"
 	if action == "accept" then
 		if st.quest then ok, msg = false, "You already have this quest"
-		else st.quest = { progress = 0 }; ok, msg = true, "Quest accepted" end
+		else
+			local _, idx = qanQuest(st)
+			st.quest = { progress = 0, step = idx }; ok, msg = true, "Quest accepted"
+		end
 	elseif action == "claim" then
 		if not st.quest then ok, msg = false, "You don't have a quest"
-		elseif st.quest.progress < QUEST_GOAL then ok, msg = false, "Not done yet"
 		else
-			st.quest = nil
-			st.coins = (st.coins or 0) + QUEST_REWARD
-			ok, msg = true, "+" .. QUEST_REWARD .. " Coins"
-			task.spawn(save, player)
+			local q, idx = qanQuest(st)
+			if st.quest.progress < q.Goal then ok, msg = false, "Not done yet"
+			else
+				st.quest = nil
+				st.unlocks = st.unlocks or {}
+				st.unlocks.QanStep = (idx % #QanQuests) + 1 -- (the next one; after the last, back to the first)
+				st.coins = (st.coins or 0) + q.Reward
+				ok, msg = true, "+" .. q.Reward .. " Coins"
+				task.spawn(save, player)
+			end
 		end
 	end
 	showCoinsAndQuest(player, st)
@@ -1230,11 +1371,25 @@ Players.PlayerRemoving:Connect(function(p) questBusy[p] = nil end)
 -- server-only: FishingServer calls this on every catch (counts towards the quest)
 local fishCaught = Instance.new("BindableFunction")
 fishCaught.Name = "FishCaught"
-fishCaught.OnInvoke = function(player)
+fishCaught.OnInvoke = function(player, itemName)
 	local st = state[player]
-	if st and st.quest and st.quest.progress < QUEST_GOAL then
-		st.quest.progress += 1
-		showCoinsAndQuest(player, st)
+	if st and st.quest then
+		local q = qanQuest(st)
+		local counts = not q.Match or (itemName and table.find(q.Match, itemName) ~= nil)
+		if counts and st.quest.progress < q.Goal then
+			st.quest.progress += 1
+			showCoinsAndQuest(player, st)
+		end
+	end
+	-- Simon's Gurren Lagann quest counts catches too
+	if st and st.unlocks and st.unlocks.GurrenStart and not st.unlocks["Gurren Lagann"] then
+		st.unlocks.GurrenFish = (st.unlocks.GurrenFish or 0) + 1
+		showGurren(player, st)
+	end
+	-- and so does part 3 (Arc Gurren Lagann)
+	if st and st.unlocks and st.unlocks.ArcStart and not st.unlocks["Arc Gurren Lagann"] then
+		st.unlocks.ArcFish = (st.unlocks.ArcFish or 0) + 1
+		showArc(player, st)
 	end
 	return true
 end
@@ -1344,6 +1499,26 @@ adminGive.OnInvoke = function(player, name, count)
 	return true
 end
 adminGive.Parent = script
+-- /giveheight: give someone a height properly - copies in their inventory, found in Collections, equipped, saved
+local adminGrant = Instance.new("BindableFunction")
+adminGrant.Name = "AdminGrantHeight"
+adminGrant.OnInvoke = function(player, name, count, equip)
+	local st = state[player]
+	local h = Heights.ByName[name]
+	if not st or not h then return false end
+	for _ = 1, math.clamp(count or 1, 1, 100) do addCopy(st, h.Name, 1) end
+	st.found[h.Name] = true
+	updateFoundStats(player)
+	syncCopies(st)
+	if equip ~= false then
+		st.equipped = h.Name
+		st.pending = nil
+		applyHeight(player)
+	end
+	task.spawn(save, player)
+	return true
+end
+adminGrant.Parent = script
 
 -- /roll <height>: make the player's next roll land on this height
 local adminForce = Instance.new("BindableFunction")
@@ -1367,6 +1542,46 @@ adminJackpot.OnInvoke = function(player)
 end
 adminJackpot.Parent = script
 
+-- /coins: infinite coins (saved; /coins again turns it off)
+local adminInf = Instance.new("BindableFunction")
+adminInf.Name = "AdminInfiniteCoins"
+adminInf.OnInvoke = function(player, on)
+	local st = state[player]
+	if not st then return nil end
+	if on == nil then on = not st.infCoins end
+	st.infCoins = on or nil
+	showCoinsAndQuest(player, st)
+	task.spawn(save, player)
+	return st.infCoins == true
+end
+adminInf.Parent = script
+
+-- /all: one of every height in storage (found in Collections, Lagann unlocked) + infinite coins
+local adminAll = Instance.new("BindableFunction")
+adminAll.Name = "AdminGiveAll"
+adminAll.OnInvoke = function(player)
+	local st = state[player]
+	if not st then return false end
+	for _, h in ipairs(Heights.List) do
+		if (st.inv[h.Name] or 0) < 1 then addCopy(st, h.Name, 1) end
+		st.found[h.Name] = true
+	end
+	st.unlocks = st.unlocks or {}
+	st.unlocks.Lagann = true
+	st.unlocks["Gurren Lagann"] = true
+	st.unlocks["Arc Gurren Lagann"] = true
+	showArc(player, st)
+	player:SetAttribute("LagannUnlocked", true)
+	player:SetAttribute("HasAtomic", true)
+	showGurren(player, st)
+	updateFoundStats(player)
+	st.infCoins = true
+	showCoinsAndQuest(player, st)
+	task.spawn(save, player)
+	return #Heights.List
+end
+adminAll.Parent = script
+
 folder:WaitForChild("IntroDone").OnServerEvent:Connect(function(player)
 	local st = state[player]
 	if st and not st.seenIntro then
@@ -1374,3 +1589,160 @@ folder:WaitForChild("IntroDone").OnServerEvent:Connect(function(player)
 		task.spawn(save, player)
 	end
 end)
+
+---------------------------------------------------------------- first-join tutorial (StarterPlayerScripts.TutorialClient)
+-- Shown once to brand-new players, after the intro. Finished or skipped = saved (st.unlocks.Tutorial). Players who'd
+-- already seen the intro before the tutorial existed are counted as done. The client reads the "TutorialDone" attribute.
+do
+	local TutorialRE = folder:FindFirstChild("TutorialDone") or Instance.new("RemoteEvent")
+	TutorialRE.Name = "TutorialDone"; TutorialRE.Parent = folder
+	TutorialRE.OnServerEvent:Connect(function(player)
+		local st = state[player]
+		if not st then return end
+		st.unlocks = st.unlocks or {}
+		if not st.unlocks.Tutorial then st.unlocks.Tutorial = true; task.spawn(save, player) end
+		player:SetAttribute("TutorialDone", true)
+	end)
+	local function onPlayer(player)
+		task.spawn(function()
+			for _ = 1, 80 do
+				local st = state[player]
+				if st then
+					st.unlocks = st.unlocks or {}
+					if st.seenIntro and not st.unlocks.Tutorial then st.unlocks.Tutorial = true end -- (an existing player)
+					player:SetAttribute("TutorialDone", st.unlocks.Tutorial == true)
+					return
+				end
+				task.wait(0.25)
+			end
+		end)
+	end
+	game:GetService("Players").PlayerAdded:Connect(onPlayer)
+	for _, p in ipairs(game:GetService("Players"):GetPlayers()) do onPlayer(p) end
+end
+
+---------------------------------------------------------------- Simon's Lagann quest (ServerScriptService.LagannQuest)
+-- Drill parts found and the Lagann unlock live in the save; LagannQuest reads and changes them through this bridge.
+do
+	local bridge = script:FindFirstChild("LagannQuestBridge") or Instance.new("BindableFunction")
+	bridge.Name = "LagannQuestBridge"; bridge.Parent = script
+	bridge.OnInvoke = function(player, action, arg)
+		local st = state[player]
+		if not st then return nil end
+		st.drills = st.drills or {}; st.unlocks = st.unlocks or {}
+		if action == "collect" and arg then st.drills[tostring(arg)] = true end
+		if action == "unlock" then st.unlocks.Lagann = true end
+		if action == "start" then st.unlocks.LagannStarted = true end
+		if action == "atomicSeen" then st.unlocks.AtomicArrow = nil end -- (talked to Simon: the white arrow goes)
+		player:SetAttribute("AtomicArrow", st.unlocks.AtomicArrow == true)
+		if action == "startGurren" and st.unlocks.Lagann and not st.unlocks.GurrenStart then
+			st.unlocks.GurrenStart = st.rolls or 0; st.unlocks.GurrenFish = 0; task.spawn(save, player)
+		end
+		local gr, gf = gurrenProgress(st)
+		if action == "unlockGurren" and st.unlocks.GurrenStart and gr >= GURREN_ROLLS and gf >= GURREN_FISH then
+			st.unlocks["Gurren Lagann"] = true; task.spawn(save, player)
+		end
+		if action == "startArc" and st.unlocks["Gurren Lagann"] and not st.unlocks.ArcStart then
+			st.unlocks.ArcStart = st.rolls or 0; st.unlocks.ArcFish = 0; task.spawn(save, player)
+		end
+		local ar, af = arcProgress(st)
+		if action == "unlockArc" and st.unlocks.ArcStart and ar >= ARC_ROLLS and af >= ARC_FISH then
+			st.unlocks["Arc Gurren Lagann"] = true; task.spawn(save, player)
+		end
+		showArc(player, st)
+		if st.found.Atomic then player:SetAttribute("HasAtomic", true) end
+		showGurren(player, st) -- (talked to Simon: the drill parts show up, and stay shown after rejoining)
+		local ids, n = {}, 0
+		for k in pairs(st.drills) do n += 1; table.insert(ids, k) end
+		player:SetAttribute("LagannParts", table.concat(ids, ","))
+		player:SetAttribute("LagannUnlocked", st.unlocks.Lagann == true)
+		if st.unlocks.LagannStarted then player:SetAttribute("LagannStarted", true) end
+		return { found = n, unlocked = st.unlocks.Lagann == true, atomic = st.found.Atomic == true, gurren = st.unlocks["Gurren Lagann"] == true,
+			gStarted = st.unlocks.GurrenStart ~= nil, gRolls = gr, gFish = gf, gRollGoal = GURREN_ROLLS, gFishGoal = GURREN_FISH,
+			arc = st.unlocks["Arc Gurren Lagann"] == true, aStarted = st.unlocks.ArcStart ~= nil, aRolls = ar, aFish = af,
+			aRollGoal = ARC_ROLLS, aFishGoal = ARC_FISH }
+	end
+end
+
+---------------------------------------------------------------- Finn's Upgrades shop (fishing rods + selling catches)
+-- Buy rods with coins (free with admin infinite coins), equip the one you fish with,
+-- and sell Fish / Old Boots for coins. The client is StarterGui.UpgradesUI; FishingServer reads the "Rod" attribute.
+do
+	local Rods = require(folder:WaitForChild("Rods"))
+	local UpgradesRF = folder:FindFirstChild("Upgrades") or Instance.new("RemoteFunction")
+	UpgradesRF.Name = "Upgrades"; UpgradesRF.Parent = folder
+	local OpenUpgrades = folder:FindFirstChild("OpenUpgrades") or Instance.new("RemoteEvent")
+	OpenUpgrades.Name = "OpenUpgrades"; OpenUpgrades.Parent = folder
+
+	local function showRod(player, st)
+		st.rod = Rods.Migrate(st.rods, st.rod) -- (saves from before the voxel rods: old names -> new ones)
+		local r = Rods.ByName[st.rod or ""]
+		if not r or not (r.Starter or st.rods[r.Name]) then st.rod = nil; r = Rods.Starter end
+		player:SetAttribute("Rod", r.Name)
+	end
+	local function view(st)
+		return { inv = st.inv, items = st.items, coins = st.coins or 0, infCoins = st.infCoins == true, rods = st.rods, rod = (Rods.ByName[st.rod or ""] or Rods.Starter).Name }
+	end
+
+	UpgradesRF.OnServerInvoke = function(player, action, name, count)
+		local st = state[player]
+		if not st then return false, "Still loading..." end
+		st.rods = st.rods or {}
+		if action == "get" then return true, view(st) end
+		if action == "buy" then
+			local r = Rods.ByName[name or ""]
+			if not r or r.Starter then return false, "You can't buy that" end
+			if st.rods[r.Name] then return false, "You already own it" end
+			if not st.infCoins then
+				if (st.coins or 0) < r.Cost then return false, string.format("You need %d more coins", r.Cost - (st.coins or 0)) end
+				st.coins -= r.Cost
+			end
+			showCoinsAndQuest(player, st)
+			st.rods[r.Name] = true
+			st.rod = r.Name -- (put it straight in your hands)
+			showRod(player, st)
+			task.spawn(save, player)
+			return true, view(st), "Bought the " .. r.Name .. "!"
+		end
+		if action == "equip" then
+			local r = Rods.ByName[name or ""]
+			if not r or not (r.Starter or st.rods[r.Name]) then return false, "You don't own that rod" end
+			st.rod = (not r.Starter) and r.Name or nil
+			showRod(player, st)
+			return true, view(st), "Now fishing with the " .. r.Name
+		end
+		if action == "sell" then
+			local price = Rods.SellPrice[name or ""]
+			if not price then return false, "Finn doesn't buy that" end
+			local have = st.items[name] or 0
+			local n = math.clamp(math.floor(tonumber(count) or 1), 1, have)
+			if have < 1 then return false, "You don't have any" end
+			st.items[name] = (have - n > 0) and (have - n) or nil
+			st.coins = (st.coins or 0) + n * price
+			showCoinsAndQuest(player, st)
+			task.spawn(save, player)
+			return true, view(st), string.format("Sold %d %s for %d coins", n, name, n * price)
+		end
+		return false, "?"
+	end
+
+	-- the "Rod" attribute for everyone (once their save has loaded)
+	local function onPlayer(player)
+		task.spawn(function()
+			for _ = 1, 40 do
+				local st = state[player]
+				if st then st.rods = st.rods or {}; showRod(player, st); return end
+				task.wait(0.25)
+			end
+		end)
+	end
+	Players.PlayerAdded:Connect(onPlayer)
+	for _, p in ipairs(Players:GetPlayers()) do onPlayer(p) end
+
+	-- talking to Finn opens the shop
+	task.spawn(function()
+		local finn = workspace:WaitForChild("Lobby"):WaitForChild("UpgradesShop", 30)
+		local prompt = finn and finn:FindFirstChild("UpgradesPrompt", true)
+		if prompt then prompt.Triggered:Connect(function(player) OpenUpgrades:FireClient(player) end) end
+	end)
+end

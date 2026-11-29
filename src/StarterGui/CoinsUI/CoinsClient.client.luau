@@ -59,13 +59,15 @@ local function commas(n)
 end
 
 local shown = player:GetAttribute("Coins") or 0
-amount.Text = commas(shown)
+local function label(n) return player:GetAttribute("InfiniteCoins") and "∞" or commas(n) end
+amount.Text = label(shown)
+player:GetAttributeChangedSignal("InfiniteCoins"):Connect(function() amount.Text = label(player:GetAttribute("Coins") or 0) end)
 player:GetAttributeChangedSignal("Coins"):Connect(function()
 	local now = player:GetAttribute("Coins") or 0
 	local gained = now - shown
 	shown = now
-	amount.Text = commas(now)
-	if gained > 0 then
+	amount.Text = label(now)
+	if gained > 0 and not player:GetAttribute("InfiniteCoins") then
 		-- a short flash, the coin pops, and "+N" floats up
 		amount.TextColor3 = Color3.new(1, 1, 1)
 		TweenService:Create(amount, TweenInfo.new(0.6), { TextColor3 = CONFIG.Text }):Play()

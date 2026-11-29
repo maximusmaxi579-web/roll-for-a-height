@@ -44,8 +44,10 @@ local DESCRIPTIONS = {
 	Goliath = "A bronze warrior of legend. Shield up, helmet on.",
 	Hercules = "A demigod. A divine guardian's shield glows on your chest.",
 	Skyscraper = "Above the clouds. Lightning crackles around you.",
+	Lagann = "A little digger in a big red mech. Find Simon's 5 drill parts to add it to your rolls.",
+	["Arc Gurren Lagann"] = "A 50 ft armored mech that turns into a flying ship. Finish Simon's third quest to add it to your rolls, then press E to fly.",
+	["Gurren Lagann"] = "Lagann docked on a giant red mech, 30 ft tall. Roll Atomic, then talk to Simon to add it to your rolls.",
 	Zeus = "King of the gods, 79 ft tall. Golden lightning answers when you call.",
-	Vortex = "An ancient prison breaking open. Its ruins rise above the skyline.",
 	Atomic = "Shrunk to 1 ft 1 in. An atom orbits you forever.",
 }
 

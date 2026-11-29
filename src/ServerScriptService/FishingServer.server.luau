@@ -14,12 +14,13 @@ local FishCast, FishReel, FishStop, OpenFishing = folder:WaitForChild("FishCast"
 local giveItem = script.Parent:WaitForChild("HeightRNGServer"):WaitForChild("GiveItem")
 local fishCaught = script.Parent:WaitForChild("HeightRNGServer"):WaitForChild("FishCaught")
 local FishingEdge = require(folder:WaitForChild("FishingEdge"))
+local Rods = require(folder:WaitForChild("Rods"))
 local models = ReplicatedStorage:WaitForChild("FishingModels")
 
 local qan = workspace:WaitForChild("Lobby"):WaitForChild("Qan")
 local prompt = qan:WaitForChild("Torso"):WaitForChild("TalkPrompt")
 
-local NEAR = 30              -- how close to Qan you must be to fish (studs, plus half your size)
+local NEAR = 15              -- how close to Qan you must be to fish (studs, plus half your size; was 30)
 local WAIT_MIN, WAIT_MAX = 2.5, 6 -- seconds until a bite
 local REACT = 1.6            -- seconds you have to press Reel after the bite
 local LAG = 0.5              -- extra allowance for network lag
@@ -38,20 +39,23 @@ local function near(player)
 	if d <= NEAR + half then return true end
 	local feet = hrp.Position - Vector3.new(0, hrp.Size.Y / 2 + hum.HipHeight, 0)
 	-- (a little extra allowance over the client's check, for movement between the two)
-	return FishingEdge.find(feet, half + 2, { char }) ~= nil
+	return FishingEdge.find(feet, 1, { char }) ~= nil -- (2 steps from your feet at any height, +1 stud of slack for lag)
 end
 
--- the rod as a Tool held in the right hand (made from the FishingRod model: an invisible Handle at the butt end)
-local function makeRod(scale)
+-- the rod as a Tool held in the right hand: the voxel model of the rod you have equipped (Rods.List "Model", in
+-- ReplicatedStorage.FishingModels, pivot at the butt, rod along +Y, a "Tip" attachment for the line), with an invisible
+-- Handle on the grip. (Falls back to the old FishingRod model.)
+local function makeRod(scale, rodInfo)
 	local tool = Instance.new("Tool")
 	tool.Name = "Fishing Rod"; tool.CanBeDropped = false; tool.RequiresHandle = true; tool.ManualActivationOnly = true
-	local rod = models.FishingRod:Clone()
+	local voxel = rodInfo and rodInfo.Model and models:FindFirstChild(rodInfo.Model)
+	local rod = (voxel or models.FishingRod):Clone()
 	-- the same size in your hand whatever your height (tall characters get a big rod)
 	if scale and math.abs(scale - 1) > 0.01 then rod:ScaleTo(rod:GetScale() * scale) end
 	local handle = Instance.new("Part")
 	handle.Name = "Handle"; handle.Size = Vector3.one * 0.3 * (scale or 1); handle.Transparency = 1
 	handle.CanCollide = false; handle.CanQuery = false; handle.CanTouch = false; handle.Massless = true
-	handle.CFrame = rod:GetPivot() * CFrame.new(0, 0.55 * (scale or 1), 0) -- on the grip, rod along the handle's +Y
+	handle.CFrame = rod:GetPivot() * CFrame.new(0, (voxel and 0.75 or 0.55) * (scale or 1), 0) -- on the grip, rod along the handle's +Y
 	handle.Parent = tool
 	for _, p in ipairs(rod:GetDescendants()) do
 		if p:IsA("BasePart") then
@@ -60,6 +64,17 @@ local function makeRod(scale)
 		end
 	end
 	rod.Parent = tool
+	-- a coloured band near the grip shows which rod it is
+	if rodInfo and not rodInfo.Starter and not voxel then -- (the voxel rods each look different already)
+		local band = Instance.new("Part")
+		band.Name = "RodBand"; band.Shape = Enum.PartType.Cylinder; band.Material = Enum.Material.Neon; band.Color = rodInfo.Color
+		band.Size = Vector3.new(0.35 * (scale or 1), 0.2 * (scale or 1), 0.2 * (scale or 1))
+		band.CFrame = handle.CFrame * CFrame.new(0, 0.35 * (scale or 1), 0) * CFrame.Angles(0, 0, math.pi / 2)
+		band.CanCollide = false; band.CanQuery = false; band.CanTouch = false; band.Massless = true
+		local w = Instance.new("WeldConstraint"); w.Part0 = handle; w.Part1 = band; w.Parent = band
+		band.Parent = tool
+		tool.Name = "Fishing Rod"
+	end
 	-- the hand holds the grip; the rod points forward and up
 	tool.Grip = CFrame.Angles(math.rad(55), 0, 0)
 	return tool
@@ -115,7 +130,7 @@ local function giveRod(player)
 	if hum then hum:UnequipTools() end
 	local scale = 1
 	pcall(function() scale = char:GetScale() end)
-	local tool = makeRod(scale)
+	local tool = makeRod(scale, Rods.Get(player:GetAttribute("Rod")))
 	tool.Parent = char
 	task.defer(bothHands, char, tool, scale)
 end
@@ -145,9 +160,11 @@ FishCast.OnServerInvoke = function(player)
 	local rollingUntil = player:GetAttribute("RollingUntil")
 	if rollingUntil and workspace:GetServerTimeNow() < rollingUntil then return false, "Wait for your roll to finish!" end
 	giveRod(player)
-	local wait = rng:NextNumber(WAIT_MIN, WAIT_MAX)
-	fishing[player] = { bite = os.clock() + wait }
-	return true, wait, REACT
+	local r = Rods.Get(player:GetAttribute("Rod"))
+	local wait = rng:NextNumber(WAIT_MIN, WAIT_MAX) * r.Wait
+	local react = REACT + r.React
+	fishing[player] = { bite = os.clock() + wait, react = react, luck = r.Luck }
+	return true, wait, react
 end
 
 FishReel.OnServerInvoke = function(player)
@@ -156,11 +173,11 @@ FishReel.OnServerInvoke = function(player)
 	if not f then return false, "Cast your line first." end
 	local now = os.clock()
 	if now < f.bite - 0.15 then return false, "Too early! It got away..." end
-	if now > f.bite + REACT + LAG then return false, "Too slow! It got away..." end
+	if now > f.bite + (f.react or REACT) + LAG then return false, "Too slow! It got away..." end
 	if not near(player) then return false, "You walked away from the edge." end
-	local it = Items.Catch(rng)
+	local it = Items.Catch(rng, f.luck)
 	giveItem:Invoke(player, it.Name)
-	fishCaught:Invoke(player) -- Qan's quest
+	fishCaught:Invoke(player, it.Name) -- Qan's quest (some only count certain fish)
 	return true, it.Name
 end
 

@@ -1,7 +1,7 @@
 -- Rocket button for very tall players.
 -- Normal-sized players use the rocket's own ProximityPrompt. Giants stand so far from the door
 -- that the prompt is unreliable and hidden behind their body, so instead they get a big
--- on-screen "Fly to the Moon" / "Return" button (or E) whenever they are near a rocket.
+-- on-screen "Fly to Mars" / "Return" button (or E) whenever they are near a rocket.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local UserInputService = game:GetService("UserInputService")
@@ -42,7 +42,7 @@ objectLabel.Text = "Rocket"; objectLabel.TextColor3 = Color3.fromRGB(170, 176, 1
 objectLabel.TextXAlignment = Enum.TextXAlignment.Left; objectLabel.Parent = button
 local label = Instance.new("TextLabel")
 label.Position = UDim2.fromOffset(46, 18); label.Size = UDim2.new(1, -52, 0, 22); label.BackgroundTransparency = 1
-label.Text = "Fly to the Moon"; label.TextColor3 = Color3.new(1, 1, 1); label.FontFace = BTN; label.TextSize = 20
+label.Text = "Fly to Mars"; label.TextColor3 = Color3.new(1, 1, 1); label.FontFace = BTN; label.TextSize = 20
 label.TextXAlignment = Enum.TextXAlignment.Left; label.Parent = button
 -- "too short" notice when the rocket refuses you (the server checks the 30 ft rule)
 local notice = Instance.new("TextLabel")
@@ -120,7 +120,7 @@ while true do
 			show = true
 			action = "trip"
 			toMoonNext = not onMoon
-			label.Text = onMoon and "Return to Sky Islands" or "Fly to the Moon"
+			label.Text = onMoon and "Return to Sky Islands" or "Fly to Mars"
 			objectLabel.Text = "Rocket"
 			button.Size = UDim2.fromOffset(onMoon and 236 or 190, 44)
 		elseif not onMoon and shop then

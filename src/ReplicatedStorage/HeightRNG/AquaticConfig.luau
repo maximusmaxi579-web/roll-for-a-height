@@ -2,7 +2,7 @@
 -- under the feet with spreading ripples, a cyan starburst in front of the chest and a thin stream of water
 -- orbiting the torso. Every few seconds a pulse ripples through the pool and lights the vortex from bottom to top.
 -- Read by ServerScriptService.AquaticAura (core + soft light), StarterPlayerScripts.AquaticClient (everything you
--- see, drawn on every player's screen) and ReplicatedStorage.HeightRNG.Heights (the "lanky" title above the head).
+-- see, drawn on every player's screen) and ReplicatedStorage.HeightRNG.Heights (the "Lanky" title above the head).
 -- Sizes and distances are fractions of the character's height, so the aura fits any height.
 return {
 	Colors = {
@@ -40,7 +40,7 @@ return {
 	},
 
 	Pool = {
-		Enabled = true,
+		Enabled = false, -- (no aura on the ground under anyone's feet)
 		Diameter = 1.0,
 		Brightness = 1.5,
 		RippleTime = 2.4, -- seconds for one of the two soft ripples to spread and fade
@@ -73,7 +73,7 @@ return {
 
 	-- the title above the head (HeightRNGServer's height tag) and Lanky's name in the HUD
 	Title = {
-		Text = "lanky", -- nil = the height's name
+		Text = "Lanky", -- nil = the height's name
 		Font = "Nunito", FontWeight = "Heavy", FontStyle = "Normal", -- bold, slightly condensed, rounded
 		Top = Color3.fromRGB(205, 248, 255), -- light cyan
 		Middle = Color3.fromRGB(55, 175, 255), -- vivid sky blue
@@ -84,7 +84,7 @@ return {
 		Glow = Color3.fromRGB(70, 190, 255),
 		GlowThickness = 4, GlowTransparency = 0.84, -- soft, so it stays readable on phones
 		WidthPx = 190, NameHeightPx = 38,
-		ShowSize = false, -- show only the aura name
+		ShowSize = true, -- the "7 ft 2 in" line under the name
 		ShowOdds = false, -- a smaller white odds label above the name
 		OddsText = nil, -- nil = the real odds ("1 in 6"); or e.g. "1 in 40,000"
 		Shine = false,

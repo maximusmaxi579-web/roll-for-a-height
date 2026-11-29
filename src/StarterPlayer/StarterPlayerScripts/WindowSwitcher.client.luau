@@ -19,6 +19,7 @@ local WINDOWS = {
 	{ gui = "FishingUI", frame = "QanDialogue", keep = true },
 	{ gui = "ShopUI", frame = "Dialogue", keep = true },
 	{ gui = "ShopUI", frame = "Panel", keep = true },
+	{ gui = "UpgradesUI", frame = "Panel", keep = true },
 }
 local RISE = 60    -- pixels it rises
 local TIME = 0.55  -- seconds (quick at first, then settles gently)

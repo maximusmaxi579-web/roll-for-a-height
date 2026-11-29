@@ -9,12 +9,12 @@ local RunService = game:GetService("RunService")
 
 local Auras = {}
 local NO_AURA -- (set below, before "accessories")
--- Titan, Towering, Huge and Goliath have styled auras (ServerScriptService.StyledAuras)
+-- Titan, Towering, Huge, Goliath, Big, Lagann and Gurren Lagann have styled auras (ServerScriptService.StyledAuras);
+-- their particle entries below are no longer used
 local Styled = require(script.Parent:WaitForChild("StyledAuras"))
 local ArcaneDark = require(script.Parent:WaitForChild("ArcaneDarkAura")) -- Behemoth's ARCANE : DARK aura
 local Aquatic = require(script.Parent:WaitForChild("AquaticAura")) -- Lanky's water vortex aura
 local ZeusAura = require(script.Parent:WaitForChild("ZeusAura")) -- Zeus's golden lightning aura
-local VortexAura = require(script.Parent:WaitForChild("VortexAura")) -- Vortex's ruined-prison aura
 
 local V, C, A = Vector3.new, CFrame.new, CFrame.Angles
 local PI = math.pi
@@ -94,7 +94,7 @@ local AURAS = {
 	Towering = { { color = rgb(255, 225, 90), rate = 14, size = 0.5 }, light = { rgb(255, 225, 90), 1.2 } },
 	Giant = { { tex = FIRE, color = grad(rgb(255, 180, 60), rgb(255, 80, 20)), rate = 14, size = 0.7, rise = 3, alpha = 0.3 },
 		{ tex = SPARKS, color = rgb(255, 170, 60), rate = 8, size = 0.25, rise = 4 }, light = { rgb(255, 150, 50), 1.5 } },
-	Mega = { { color = grad(rgb(255, 120, 180), rgb(255, 210, 230)), rate = 16, size = 0.55 }, { color = rgb(255, 255, 255), rate = 6, size = 0.25 }, light = { rgb(255, 120, 180), 1.3 } },
+	Mega = {}, -- (its pink and white particles were removed on request; the 3D halo aura stays)
 	Titan = { { tex = FIRE, color = grad(rgb(255, 90, 70), rgb(160, 0, 0)), rate = 18, size = 0.8, rise = 3, alpha = 0.25 },
 		{ tex = SMOKE, color = rgb(60, 20, 20), rate = 4, size = 1.5, alpha = 0.6, light = 0, rise = 1 }, light = { rgb(255, 70, 70), 1.6 }, ring = rgb(255, 80, 60) },
 	Behemoth = { arcane = true }, -- ARCANE : DARK: arcane seal, orbiting crystals, title (ServerScriptService.ArcaneDarkAura)
@@ -103,9 +103,14 @@ local AURAS = {
 	Goliath = { { tex = SMOKE, color = grad(rgb(215, 160, 100), rgb(140, 90, 50)), rate = 8, size = 1.3, alpha = 0.6, light = 0.2, rise = 0.6 },
 		{ color = rgb(230, 150, 80), rate = 14, size = 0.4 }, light = { rgb(205, 125, 60), 1.6 }, ring = rgb(220, 140, 70) },
 	Hercules = { guardian = true }, -- Divine Guardian: shield + rune halo, see guardianAura below
+	-- Lagann: green drill energy spiralling up round the mech suit (ITEMS.Lagann)
+	Lagann = { { color = grad(rgb(150, 255, 150), rgb(60, 210, 100)), rate = 12, size = 0.4, rise = 2.5 }, { tex = SPARKS, color = rgb(120, 255, 140), rate = 6, size = 0.25, rise = 4 },
+		light = { rgb(120, 255, 140), 1.4 } },
+	-- Gurren Lagann: spiral flames - orange fire and green drill sparks
+	["Gurren Lagann"] = { { color = grad(rgb(255, 200, 70), rgb(255, 70, 40)), rate = 16, size = 0.6, rise = 3.5 }, { tex = SPARKS, color = rgb(120, 255, 140), rate = 8, size = 0.35, rise = 5 },
+		light = { rgb(255, 140, 60), 2 } },
 	Skyscraper = { electric = true }, -- pixel electric aura, see electricAura below
 	Zeus = { zeus = true }, -- golden lightning, ground glow and surges (ServerScriptService.ZeusAura)
-	Vortex = { vortex = true }, -- pillars above the skyline, chains, lanterns, whirlpool (ServerScriptService.VortexAura)
 	Atomic = { atomic = true }, -- the atom (four orbital rings + nucleus), see atomicAura below
 }
 
@@ -172,6 +177,27 @@ local function guardianAura(m, char, root, floorY, bodyH)
 	local l = Instance.new("PointLight"); l.Color = col.Light; l.Shadows = false
 	l.Brightness = 0.8 * CFG.Brightness; l.Range = math.min(H * 1.1, 45)
 	l.Parent = core
+	-- from the Hercules reveal: a small, soft lion crest behind the upper body, sparse rising gold, a soft foot glow
+	local okCrest, Crest = pcall(function() return require(game:GetService("ReplicatedStorage").HeightRNG.HerculesCrest) end)
+	if okCrest then
+		local cs = bodyH * 0.42
+		local crest = newPart(m, V(cs, cs, 0.05), torso.CFrame * C(0, bodyH * 0.03, torso.Size.Z / 2 + bodyH * 0.07), Color3.new(1, 1, 1))
+		crest.Name = "HerculesCrest"; crest.Transparency = 1
+		local cw = Instance.new("WeldConstraint"); cw.Part0 = torso; cw.Part1 = crest; cw.Parent = crest
+		for _, face in ipairs({ Enum.NormalId.Front, Enum.NormalId.Back }) do
+			local sg = Instance.new("SurfaceGui")
+			sg.Face = face; sg.LightInfluence = 0; sg.Brightness = 1.3; sg.MaxDistance = 400
+			sg.SizingMode = Enum.SurfaceGuiSizingMode.FixedSize; sg.CanvasSize = Vector2.new(400, 400)
+			sg.Parent = crest
+			local g = Crest.build(sg, { px = 400 })
+			g.GroupTransparency = 0.5 -- (subtle)
+		end
+	end
+	pe({ tex = CFG.Textures.Star, rate = 2.5, life = NumberRange.new(2, 3),
+		size = NumberSequence.new({ kp(0, 0), kp(0.25, H * 0.018), kp(1, 0) }),
+		alpha = NumberSequence.new({ kp(0, 1), kp(0.2, 0.1), kp(1, 1) }),
+		speed = NumberRange.new(0, H * 0.01), accel = V(0, H * 0.05, 0) })
+	-- (the soft gold glow at the feet was removed: no aura on the ground under anyone's feet)
 	m:SetAttribute("GuardianH", bodyH)
 	CollectionService:AddTag(m, "GuardianAura")
 end
@@ -305,7 +331,8 @@ ITEMS.Giant = {
 }
 
 -- MEGA (taller than a giraffe): a little giraffe riding on your shoulder
-ITEMS.Mega = { { slot = "Shoulder", build = function(m, P, s)
+-- (the shoulder giraffe was removed from Mega on request; rename this back to ITEMS.Mega to bring it back)
+ITEMS.MegaGiraffeRemoved = { { slot = "Shoulder", build = function(m, P, s)
 	local t = P.torso
 	local g = 1.3 * s
 	local base = t.CFrame * C(-(t.Size.X / 2 - 0.15 * s), t.Size.Y / 2, 0) * A(0, 0.5, 0) -- out on the shoulder, turned slightly outward
@@ -548,6 +575,28 @@ ITEMS.Hercules = {
 		gp(m, hand, V(1.0, 0.45, 0.45) * s, at * C(0, -0.1 * s, -1.1 * s) * FWD, BROWN, WOOD, CYL)
 		gp(m, hand, V(0.9, 0.62, 0.62) * s, at * C(0, -0.1 * s, -1.95 * s) * FWD, BROWN, WOOD, CYL)
 		gp(m, hand, V(0.7, 0.7, 0.7) * s, at * C(0, -0.1 * s, -2.4 * s), BROWN, WOOD, BALL)
+	end },
+}
+
+-- LAGANN: the player becomes a compact, chunky robot - one oversized head-shaped body (red brow, round forehead
+-- device, cyan eyes, pale faceplate, red jaw armour, beige-and-bronze dome), short arms with big red forearm guards, short
+-- thick red legs. Built and fitted by ReplicatedStorage.HeightRNG.LagannRobot; the avatar is hidden while it's worn.
+ITEMS["Gurren Lagann"] = {
+	{ slot = "Suit", build = function(m, P, s)
+		local LagannRobot = require(game:GetService("ReplicatedStorage"):WaitForChild("HeightRNG"):WaitForChild("LagannRobot"))
+		LagannRobot.GurrenFit(P.root.Parent, m)
+	end },
+}
+ITEMS["Arc Gurren Lagann"] = {
+	{ slot = "Suit", build = function(m, P, s)
+		local LagannRobot = require(game:GetService("ReplicatedStorage"):WaitForChild("HeightRNG"):WaitForChild("LagannRobot"))
+		LagannRobot.ArcFit(P.root.Parent, m)
+	end },
+}
+ITEMS.Lagann = {
+	{ slot = "Suit", build = function(m, P, s)
+		local LagannRobot = require(game:GetService("ReplicatedStorage"):WaitForChild("HeightRNG"):WaitForChild("LagannRobot"))
+		LagannRobot.Fit(P.root.Parent, m)
 	end },
 }
 
@@ -880,10 +929,6 @@ function build(char, h, worn)
 	elseif cfg and cfg.zeus then
 		local ok, err = pcall(ZeusAura.Equip, char, m)
 		if not ok then warn("[HeightAuras] zeus aura: " .. tostring(err)) end
-		cfg = nil
-	elseif cfg and cfg.vortex then
-		local ok, err = pcall(VortexAura.Equip, char, m)
-		if not ok then warn("[HeightAuras] vortex aura: " .. tostring(err)) end
 		cfg = nil
 	elseif cfg and cfg.atomic then
 		local ok, err = pcall(atomicAura, m, char, root, floorY, bodyH)

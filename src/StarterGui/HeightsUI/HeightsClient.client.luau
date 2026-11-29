@@ -134,7 +134,32 @@ local removeBtn = actionButton(acts, "Remove", CONFIG.Remove, 55)
 local lockBtn = actionButton(acts, "Lock", CONFIG.Lock, 94)
 equipBtn.Name, removeBtn.Name, lockBtn.Name = "EquipButton", "RemoveButton", "LockButton" -- ("Remove" alone clashes with Instance:Remove)
 local statusLabel = label(acts, { Position = UDim2.fromOffset(12, 134), Size = UDim2.new(1, -24, 0, 22), Text = "", TextSize = 15, FontFace = CONFIG.LabelFont, TextColor3 = CONFIG.Dim })
-local countLabel = label(acts, { Position = UDim2.new(0, 12, 1, -34), Size = UDim2.new(1, -24, 0, 22), Text = "", TextSize = 15, FontFace = CONFIG.LabelFont, TextColor3 = CONFIG.Dim })
+local countLabel = label(acts, { Position = UDim2.new(0, 12, 1, -34), Size = UDim2.new(0.42, -12, 0, 22), Text = "", TextSize = 15, FontFace = CONFIG.LabelFont, TextColor3 = CONFIG.Dim,
+	TextXAlignment = Enum.TextXAlignment.Left })
+-- more storage space for coins (server: BuyStorage; the price goes up each time)
+local BuyStorage = folder:WaitForChild("BuyStorage")
+local buyBtn = new("TextButton", { Name = "BuySpace", AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -10, 1, -38), Size = UDim2.new(0.58, -12, 0, 28),
+	BackgroundColor3 = Color3.fromRGB(14, 16, 20), BackgroundTransparency = 0.25, BorderSizePixel = 0, AutoButtonColor = true,
+	Text = "+50 space", FontFace = CONFIG.LabelFont, TextSize = 14, TextColor3 = Color3.fromRGB(255, 220, 104) }, acts)
+new("UIStroke", { Color = Color3.fromRGB(255, 220, 104), Transparency = 0.45, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }, buyBtn)
+local function showBuy()
+	local cost = player:GetAttribute("StorageCost")
+	buyBtn.Text = cost and string.format("+50 space  \u{00B7}  %d coins", cost) or "+50 space"
+end
+player:GetAttributeChangedSignal("StorageCost"):Connect(showBuy)
+player:GetAttributeChangedSignal("StorageCap"):Connect(function() -- (bought space: the count updates straight away)
+	local used, cap = player:GetAttribute("StorageUsed"), player:GetAttribute("StorageCap")
+	if used and cap then countLabel.Text = string.format("%d / %d stored", used, cap) end
+end)
+showBuy()
+local buying = false
+buyBtn.Activated:Connect(function()
+	if buying then return end
+	buying = true
+	local ok, done, msg = pcall(function() return BuyStorage:InvokeServer() end)
+	buyBtn.Text = (ok and msg) and tostring(msg) or "Try again"
+	task.delay(1.6, function() buying = false; showBuy() end)
+end)
 
 -- right: tabs
 local RIGHT_X = 12 + LEFT_W + 12
@@ -236,7 +261,9 @@ local function buildList()
 	end)
 	tabRegular.Text = string.format("Regular [ %d ]", counts.Regular)
 	tabSpecial.Text = string.format("Special [ %d ]", counts.Special)
-	countLabel.Text = string.format("%d stored in total", counts.Regular + counts.Special)
+	local cap = player:GetAttribute("StorageCap")
+	countLabel.Text = cap and string.format("%d / %d stored", counts.Regular + counts.Special, cap)
+		or string.format("%d stored in total", counts.Regular + counts.Special)
 end
 
 ---------------------------------------------------------------- cards

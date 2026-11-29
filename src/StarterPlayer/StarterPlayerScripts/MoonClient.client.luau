@@ -1,4 +1,4 @@
--- Launch cutscene + Moon environment (low gravity, night sky).
+-- Launch cutscene + Mars environment (the old Moon area: dusty orange sky, Mars gravity). Folder/attribute names still say Moon.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -26,22 +26,23 @@ local saved = {
 	OutdoorAmbient = Lighting.OutdoorAmbient, Exposure = Lighting.ExposureCompensation, Gravity = workspace.Gravity,
 }
 local atm = Lighting:FindFirstChildOfClass("Atmosphere")
-local atmSaved = atm and { Density = atm.Density, Haze = atm.Haze, Glare = atm.Glare }
+local atmSaved = atm and { Density = atm.Density, Haze = atm.Haze, Glare = atm.Glare, Color = atm.Color, Decay = atm.Decay, Offset = atm.Offset }
 local sky = Lighting:FindFirstChildOfClass("Sky")
 local starsSaved = sky and sky.StarCount
 local rays = Lighting:FindFirstChildOfClass("SunRaysEffect")
 
 local function setMoonEnvironment(on)
 	if on then
-		Lighting.ClockTime = 0
-		Lighting.Brightness = 2
-		Lighting.Ambient = Color3.fromRGB(125, 125, 145)
-		Lighting.OutdoorAmbient = Color3.fromRGB(175, 175, 195)
-		Lighting.ExposureCompensation = 0.35
-		if atm then atm.Density = 0; atm.Haze = 0; atm.Glare = 0 end
-		if sky then sky.StarCount = 5000 end
+		-- Mars: a dusty butterscotch sky, warm light, about 0.38x Earth gravity
+		Lighting.ClockTime = 15
+		Lighting.Brightness = 2.2
+		Lighting.Ambient = Color3.fromRGB(150, 100, 80)
+		Lighting.OutdoorAmbient = Color3.fromRGB(175, 115, 90)
+		Lighting.ExposureCompensation = 0.1
+		if atm then atm.Density = 0.6; atm.Haze = 3; atm.Glare = 0.5; atm.Offset = 0.15; atm.Color = Color3.fromRGB(225, 150, 105); atm.Decay = Color3.fromRGB(160, 85, 55) end
+		if sky then sky.StarCount = 0 end
 		if rays then rays.Enabled = false end
-		workspace.Gravity = 45
+		workspace.Gravity = 74
 	else
 		Lighting.ClockTime = saved.ClockTime
 		Lighting.Brightness = saved.Brightness
@@ -137,7 +138,7 @@ local function playLaunch(rocket, toMoon)
 	if hum then camera.CameraSubject = hum end
 	task.wait(0.2)
 	tween(black, 0.8, { BackgroundTransparency = 1 })
-	countLabel.Text = toMoon and "Welcome to the Moon!" or "Welcome back to Sky Islands!"
+	countLabel.Text = toMoon and "Welcome to Mars!" or "Welcome back to Sky Islands!"
 	countLabel.Size = UDim2.fromOffset(700, 80)
 	countLabel.TextTransparency = 0; stroke.Transparency = 0
 	task.delay(2, function()

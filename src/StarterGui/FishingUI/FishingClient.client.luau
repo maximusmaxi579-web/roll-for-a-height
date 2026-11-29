@@ -121,10 +121,16 @@ local function nearQan(range)
 	if not hrp or not qan then return false end
 	return Vector3.new(hrp.Position.X - qan.Torso.Position.X, 0, hrp.Position.Z - qan.Torso.Position.Z).Magnitude <= range + (half or 0)
 end
+-- right next to Qan, ignoring your size (the Fish button stays away from him; a giant's size made "next to Qan" huge)
+local function besideQan(range)
+	local _, hrp = charInfo()
+	if not hrp or not qan then return false end
+	return Vector3.new(hrp.Position.X - qan.Torso.Position.X, 0, hrp.Position.Z - qan.Torso.Position.Z).Magnitude <= range
+end
 local function edgeDir(extra)
 	local char, _, feet, half = charInfo()
 	if not char then return nil end
-	return FishingEdge.find(feet, half + (extra or 0), { char })
+	return FishingEdge.find(feet, extra or 0, { char }) -- (2 steps from your feet, whatever your height)
 end
 local castState = "idle" -- idle / casting / waiting / bite / reeling
 local castToken = 0
@@ -544,24 +550,29 @@ end
 local talkMain -- (below)
 local function more(fn) choices({ { "...", WHITE, fn or talkMain } }) end
 
+-- Qan's quests come one after another (HeightRNG.QanQuests); QuestStep says which one is yours
+local QanQuests = require(folder:WaitForChild("QanQuests"))
+local function myQanQuest() return QanQuests[player:GetAttribute("QuestStep") or 1] or QanQuests[1] end
 local function questStep()
 	local p, goal = player:GetAttribute("QuestProgress"), player:GetAttribute("QuestGoal") or 10
+	local q = myQanQuest()
 	if p == nil then
-		speak(SAYS.Offer)
+		speak(q.Offer)
 		choices({
 			{ "[ Accept ]", GREEN, function()
 				local ok, okAccept, msg = pcall(function() return QuestAction:InvokeServer("accept") end)
-				speak((ok and okAccept) and SAYS.Accepted or tostring(msg))
+				speak((ok and okAccept) and q.Accepted or tostring(msg))
 				more()
 			end },
 			{ "[ Not now ]", RED, function() speak(SAYS.NotNow); more() end },
 		})
 	elseif p < goal then
-		speak(string.format(SAYS.Progress, p, goal))
+		local what = q.Match and table.concat(q.Match, " or ") or "catches"
+		speak(string.format("%s: %d of %d %s so far. Keep reeling them in!", q.Name, p, goal, what))
 		more()
 	else
 		local ok, okClaim, msg = pcall(function() return QuestAction:InvokeServer("claim") end)
-		speak((ok and okClaim) and SAYS.Done or tostring(msg))
+		speak((ok and okClaim) and q.Done or tostring(msg))
 		more()
 	end
 end
@@ -629,6 +640,8 @@ end)
 
 ---------------------------------------------------------------- the Fish button at any edge of the island
 -- (looks like Roblox's own "E" prompt; press E or click it)
+-- Back on (on request): near any water or the island's edge a Fish button shows up, at any height. false = Qan only.
+local EDGE_FISHING = true
 local edgeBtn = new("TextButton", { Name = "EdgeFish", AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -122), Size = UDim2.fromOffset(150, 44),
 	BackgroundColor3 = Color3.fromRGB(20, 22, 28), BackgroundTransparency = 0.25, BorderSizePixel = 0, Text = "", AutoButtonColor = true, Visible = false }, gui)
 new("UICorner", { CornerRadius = UDim.new(0, 8) }, edgeBtn)
@@ -650,7 +663,7 @@ task.spawn(function()
 	while true do
 		task.wait(0.25)
 		local show = false
-		if not panel.Visible and not talk.Visible and rollUI.Enabled and not cut.Visible and not nearQan(12) then
+		if EDGE_FISHING and not panel.Visible and not talk.Visible and rollUI.Enabled and not cut.Visible and not besideQan(12) then
 			local d, kind = edgeDir()
 			show = d ~= nil
 			edgeKind.Text = (kind == "water") and "Water" or "Edge"
@@ -687,6 +700,33 @@ end
 local luckRow = timerRow(1, Items.ByName["Lucky Potion"].Color)
 local doubleRow = timerRow(2, Items.ByName["2x Roll Potion"].Color)
 local questRow = timerRow(3, Color3.fromHex("EBD28B"))
+questRow.Size = UDim2.fromOffset(340, 26) -- (room for the quest's name)
+-- Simon's questline (quest 1 Lagann / 2 Gurren Lagann / 3 Arc Gurren Lagann), shown while one is in progress
+local simonRow = timerRow(4, Color3.fromRGB(130, 255, 150))
+simonRow.Size = UDim2.fromOffset(340, 26)
+local function simonText()
+	local function n(k, d) return player:GetAttribute(k) or d end
+	if n("LagannStarted") and not n("LagannUnlocked") then
+		local found = 0
+		for _ in string.gmatch(n("LagannParts", ""), "[^,]+") do found += 1 end
+		local total = 5
+		local parts = game:GetService("ReplicatedStorage"):FindFirstChild("LagannDrillPartTemplates")
+		if parts then total = math.max(1, #parts:GetChildren()) end
+		if found >= total then return "Simon's Quest 1  \u{00B7}  Done! Talk to Simon" end
+		local s = string.format("Simon's Quest 1  \u{00B7}  Drill parts %d / %d", found, total)
+		if player:GetAttribute("Height") ~= "Atomic" then s ..= "  \u{00B7}  Equip Atomic" end
+		return s
+	end
+	for _, q in ipairs({ { 2, "Gurren", 250, 25 }, { 3, "Arc", 750, 50 } }) do
+		local k = q[2]
+		if n(k .. "Started") and not n(k .. "Unlocked") then
+			local r, rg, f, fg = n(k .. "Rolls", 0), n(k .. "RollGoal", q[3]), n(k .. "Fish", 0), n(k .. "FishGoal", q[4])
+			if r >= rg and f >= fg then return string.format("Simon's Quest %d  \u{00B7}  Done! Talk to Simon", q[1]) end
+			return string.format("Simon's Quest %d  \u{00B7}  Rolls %d / %d  \u{00B7}  Fish %d / %d", q[1], r, rg, f, fg)
+		end
+	end
+	return nil
+end
 local function fmt(s) s = math.max(0, math.floor(s)); return string.format("%d:%02d", s // 60, s % 60) end
 task.spawn(function()
 	while true do
@@ -699,8 +739,12 @@ task.spawn(function()
 		local qp, qg = player:GetAttribute("QuestProgress"), player:GetAttribute("QuestGoal") or 10
 		questRow.Visible = qp ~= nil
 		if qp ~= nil then
-			questRow.Text = (qp >= qg) and "Qan's Quest  \u{00B7}  Done! Talk to Qan" or string.format("Qan's Quest  \u{00B7}  Catches %d / %d", qp, qg)
+			local qn = player:GetAttribute("QuestName") or "Qan's Quest"
+			questRow.Text = (qp >= qg) and ("Qan: " .. qn .. "  \u{00B7}  Done! Talk to Qan") or string.format("Qan: %s  \u{00B7}  %d / %d", qn, qp, qg)
 		end
+		local st = simonText()
+		simonRow.Visible = st ~= nil
+		if st then simonRow.Text = st end
 		task.wait(0.25)
 	end
 end)

@@ -183,6 +183,143 @@ local function build(st)
 	st.lightBase = st.light and st.light.Brightness or 0
 end
 
+---------------------------------------------------------------- the golden bolt and the floating pose
+local P, B = CFG.Pose, CFG.Bolt
+local ARC_RATE = B.ArcsPerSecond * (MOBILE and 0.5 or 1)
+-- the bolt's zigzag (Blender\Zeus\ZeusBolt.blend) in the model's own space for a 10-stud bolt: tip, four bends, tip
+local SPINE = {}
+do
+	local C = { { 3.0, 12.0 }, { 0.7, 7.3 }, { 3.1, 6.7 }, { 0.5, 2.0 }, { 2.3, 1.5 }, { -0.9, -3.2 } }
+	local W = { 0, 1, 1, 0.85, 0.85, 0 }
+	for i, p in ipairs(C) do SPINE[i] = { pos = Vector3.new(-(p[1] - 1.65) * 0.658, (p[2] - 4.4) * 0.658, 0), w = W[i] * 0.658 } end
+end
+local JOINTS = { Root = "LowerTorso", Waist = "UpperTorso", Neck = "Head", RightShoulder = "RightUpperArm", RightElbow = "RightLowerArm",
+	RightWrist = "RightHand", LeftShoulder = "LeftUpperArm", LeftElbow = "LeftLowerArm", RightHip = "RightUpperLeg",
+	RightKnee = "RightLowerLeg", LeftHip = "LeftUpperLeg", LeftKnee = "LeftLowerLeg" }
+
+local function standIn(k)
+	-- the same zigzag in blocks: an amber core, a gold front and a pale glowing ridge
+	local model = Instance.new("Model")
+	local centre = anchorPart("Centre", Vector3.one * 0.1, model)
+	model.PrimaryPart = centre
+	local depth = 0.6 * k
+	for i = 1, #SPINE - 1 do
+		local a, b = SPINE[i].pos * k, SPINE[i + 1].pos * k
+		local w = math.max(SPINE[i].w, SPINE[i + 1].w, 0.35) * k
+		local cf = CFrame.lookAt((a + b) / 2, b, Vector3.new(0, 0, -1))
+		local len = (b - a).Magnitude
+		for _, spec in ipairs({ { "Amber", Vector3.new(w * 1.4, depth, len), 0, Enum.Material.SmoothPlastic },
+			{ "Gold", Vector3.new(w, depth * 0.3, len), depth * 0.45, Enum.Material.SmoothPlastic },
+			{ "Ridge", Vector3.new(w * 0.22, depth * 0.1, len), depth * 0.62, Enum.Material.Neon } }) do
+			local p = ui("Part", { Name = spec[1] .. i, Size = spec[2], CFrame = cf * CFrame.new(0, spec[3], 0), Color = B.Colors[spec[1]],
+				Material = spec[4], Anchored = false, CanCollide = false, CanQuery = false, CanTouch = false, Massless = true, CastShadow = false }, model)
+			ui("WeldConstraint", { Part0 = centre, Part1 = p }, p)
+		end
+	end
+	return model
+end
+
+local function buildBolt(st)
+	local char, H = st.char, st.bodyH
+	st.hrp = char:FindFirstChild("HumanoidRootPart")
+	st.hum = char:FindFirstChildOfClass("Humanoid")
+	st.hand = char:FindFirstChild("RightHand") or char:FindFirstChild("Right Arm")
+	st.torso = char:FindFirstChild("UpperTorso") or char:FindFirstChild("Torso")
+	if B.Mount == "Back" and st.torso then st.hand = st.torso end -- (the bolt follows the back instead)
+	-- the pose (R15 joints)
+	if P.Enabled and not P.AnimationId then
+		local joints = {}
+		for jname, pname in pairs(JOINTS) do
+			local part = char:FindFirstChild(pname)
+			local j = part and part:FindFirstChild(jname)
+			if j and (j:IsA("AnimationConstraint") or j:IsA("Motor6D")) then joints[jname] = j end
+		end
+		if joints.Root and joints.RightShoulder then st.pose = { joints = joints, w = 0, still = 0 } end
+	end
+	if not (B.Enabled and st.hrp and st.hand) then return end
+	local k = B.Length * H / 10
+	local src = ReplicatedStorage:FindFirstChild(B.Model)
+	local model
+	if src and src:IsA("Model") and src.PrimaryPart then
+		model = src:Clone()
+		model:ScaleTo(model:GetScale() * k)
+	else
+		model = standIn(k)
+	end
+	model.Name = "ZeusBolt"
+	st.boltParts = {}
+	for _, p in ipairs(model:GetDescendants()) do
+		if p:IsA("BasePart") then
+			p.CanCollide = false; p.CanQuery = false; p.CanTouch = false; p.CastShadow = false; p.Massless = true
+			if p ~= model.PrimaryPart then p.Anchored = false; table.insert(st.boltParts, p) end
+		end
+	end
+	model.PrimaryPart.Anchored = true
+	if model.PrimaryPart.Transparency < 1 then table.insert(st.boltParts, model.PrimaryPart) end
+	st.boltRoot = model.PrimaryPart
+	st.boltK = k
+	-- how far its back face sits behind its middle (so it can lie flush against his back)
+	local back = 0
+	local piv = model:GetPivot()
+	for _, p in ipairs(model:GetDescendants()) do
+		if p:IsA("BasePart") and p.Transparency < 1 then back = math.max(back, piv:PointToObjectSpace(p.Position).Z + p.Size.Z / 2) end
+	end
+	st.boltBack = back
+	st.boltLight = ui("PointLight", { Color = COL.Gold, Brightness = 0, Range = math.min(B.LightRange * H, 60), Shadows = false }, st.boltRoot)
+	for _, p in ipairs(st.boltParts) do p.LocalTransparencyModifier = 1 end
+	model:PivotTo(st.hrp.CFrame)
+	model.Parent = st.folder
+	-- short arcs along its edges, and the small spark to the ground
+	st.boltArcs = {}
+	for i = 1, (MOBILE and 2 or 3) do st.boltArcs[i] = newBolt(st.boltRoot, 4, H, 0.45) end
+	st.spark = newBolt(st.body, 6, H, 0.6)
+	st.nextSpark = rand(B.SparkEvery[1], B.SparkEvery[2])
+end
+
+local function setBoltLook(st, a) -- a: 0 hidden .. 1 solid
+	if st.boltLookA == a then return end
+	st.boltLookA = a
+	for _, p in ipairs(st.boltParts) do p.LocalTransparencyModifier = 1 - a end
+end
+
+-- where the bolt floats this frame: just outside the hand, leaning, bobbing gently
+local function boltCFrame(st, t)
+	local H = st.bodyH
+	if B.Mount == "Back" and st.torso then
+		-- on his back: flush against it, leaning diagonally, its front facing out behind him
+		local tc = st.torso.CFrame
+		local off = B.BackOffset * H
+		return tc * CFrame.new(off.X, off.Y, st.torso.Size.Z / 2 + st.boltBack) * CFrame.Angles(0, math.pi, 0)
+			* CFrame.Angles(0, 0, -math.rad(B.BackAngle))
+	end
+	local rot = st.hrp.CFrame.Rotation
+	local bob = math.sin(t * B.BobSpeed * TAU) * B.Bob * H
+	local pos = st.hand.Position + rot:VectorToWorldSpace(B.HandOffset * H) + Vector3.new(0, bob, 0)
+	return CFrame.new(pos) * rot * CFrame.Angles(0, 0, math.rad(B.Angle) + math.sin(t * 0.7) * math.rad(2))
+end
+
+-- the joint angles of the pose this moment (the hover breathes slowly)
+local function poseTargets(t, H)
+	local r = math.rad
+	local s1 = math.sin(t * P.Speed * TAU)
+	local s2 = math.sin(t * P.Speed * TAU * 0.5 + 1)
+	local d = P.Sway
+	return {
+		Root = CFrame.new(0, (P.Hover + P.HoverBob * s1) * H, 0) * CFrame.Angles(r(P.TorsoBack * 0.3), 0, r(d * 0.3 * s2)),
+		Waist = CFrame.Angles(r(P.TorsoBack * 0.7 + d * 0.3 * s1), 0, 0),
+		Neck = CFrame.Angles(-r(P.TorsoBack), 0, 0), -- the head keeps facing forward
+		RightShoulder = CFrame.Angles(r(P.RightArmForward), 0, r(P.RightArmRaise + d * s1)),
+		RightElbow = CFrame.Angles(r(P.RightElbowBend + d * s2), 0, 0),
+		RightWrist = CFrame.Angles(0, r(P.RightPalmOut), 0),
+		LeftShoulder = CFrame.Angles(r(P.LeftArmForward), 0, -r(P.LeftArmOut + d * s2)),
+		LeftElbow = CFrame.Angles(r(P.LeftElbowBend), 0, 0),
+		RightHip = CFrame.Angles(r(P.KneeLift + d * s1), 0, 0),
+		RightKnee = CFrame.Angles(-r(P.LiftedShinBend), 0, 0),
+		LeftHip = CFrame.Angles(r(P.HangingLegForward + d * 0.7 * s2), 0, 0),
+		LeftKnee = CFrame.Angles(-r(P.HangingLegBend + d * 0.5 * s1), 0, 0),
+	}
+end
+
 ---------------------------------------------------------------- lifecycle
 local auras = {}
 
@@ -202,6 +339,16 @@ local function add(model)
 	st.folder = folder(char.Name, fxRoot)
 	st.ignore = { char, fxRoot }
 	build(st)
+	buildBolt(st)
+	-- the small golden ring the server put behind the upper body: it pulses gently every few seconds
+	st.ringGroups = {}
+	local ringPart = model:WaitForChild("ZeusRing", 3)
+	if ringPart then
+		for _, sg in ipairs(ringPart:GetChildren()) do
+			local g = sg:FindFirstChild("ZeusRing") or sg:WaitForChild("ZeusRing", 2)
+			if g then table.insert(st.ringGroups, g) end
+		end
+	end
 	auras[model] = st
 end
 
@@ -222,6 +369,10 @@ local function setShown(st, on)
 		for _, b in ipairs(st.arcs) do hideBolt(b) end
 		for _, b in ipairs(st.surges) do hideBolt(b) end
 		for _, b in ipairs(st.groundBolts) do hideBolt(b) end
+		if st.boltParts then setBoltLook(st, 0) end
+		for _, b in ipairs(st.boltArcs or {}) do hideBolt(b) end
+		if st.spark then hideBolt(st.spark) end
+		if st.boltLight then st.boltLight.Brightness = 0 end
 	end
 end
 
@@ -253,6 +404,54 @@ RunService.RenderStepped:Connect(function(dt)
 		local ground = CFrame.new(bodyFloor.Position.X, gy, bodyFloor.Position.Z) * base.Rotation
 		table.insert(parts, st.body); table.insert(cfs, bodyFloor)
 		table.insert(parts, st.ground); table.insert(cfs, ground * CFrame.new(0, 0.05, 0))
+
+		-- the golden bolt: appears on the summon (with the strongest ground pulse), then floats by the raised hand
+		if st.boltRoot and st.hand.Parent then
+			if not st.revealAt and t >= B.RevealDelay then
+				st.revealAt = t
+				if S.Enabled then st.surgeStart = t; st.nextSurge = t + S.Interval end
+				if R.Enabled then st.ringStart = t; st.nextRing = t + R.Interval end
+			end
+			if st.revealAt then
+				local e = t - st.revealAt
+				setBoltLook(st, math.clamp(e / B.RevealFade, 0, 1))
+				st.boost = math.max(0, 1 - e / 0.8)
+				st.boltLight.Brightness = (B.LightBrightness + B.Flash * math.exp(-e * 4)) * GS
+				local bcf = boltCFrame(st, t)
+				table.insert(parts, st.boltRoot); table.insert(cfs, bcf)
+				-- short arcs crawling along its edges
+				for _, b in ipairs(st.boltArcs) do if b.on and t >= b.untilT then hideBolt(b) end end
+				if math.random() < ARC_RATE * dt then
+					for _, b in ipairs(st.boltArcs) do
+						if not b.on then
+							local k = st.boltK
+							local i = math.random(1, #SPINE - 1)
+							local A, Bp = SPINE[i], SPINE[i + 1]
+							local u = rand(0.1, 0.7)
+							local dir = (Bp.pos - A.pos).Unit
+							local nrm = Vector3.new(-dir.Y, dir.X, 0) * (math.random() < 0.5 and 1 or -1)
+							local w = (A.w + (Bp.w - A.w) * u) * 1.05
+							local p0 = (A.pos:Lerp(Bp.pos, u) + nrm * w) * k
+							local p1 = p0 + dir * (Bp.pos - A.pos).Magnitude * k * rand(0.2, 0.35)
+							setBolt(b, jagged(p0, p1, b.segs, k * 0.06), nil, nil)
+							b.untilT = t + rand(0.07, 0.13)
+							break
+						end
+					end
+				end
+				-- now and then a small spark from the lower tip to the ground
+				if st.spark.on and t >= st.spark.untilT then hideBolt(st.spark) end
+				if e > 1 and t >= st.nextSpark then
+					st.nextSpark = t + rand(B.SparkEvery[1], B.SparkEvery[2])
+					local tip = bcf * (SPINE[#SPINE].pos * st.boltK)
+					local gp = Vector3.new(tip.X + rand(-0.06, 0.06) * H, gy + 0.08, tip.Z + rand(-0.06, 0.06) * H)
+					if tip.Y - gp.Y > 0.05 * H then
+						setBolt(st.spark, jagged(bodyFloor:PointToObjectSpace(tip), bodyFloor:PointToObjectSpace(gp), st.spark.segs, H * 0.03), nil, nil)
+						st.spark.untilT = t + 0.15
+					end
+				end
+			end
+		end
 
 		-- arcs: one (sometimes two) at a time, with short gaps between strikes; each re-jags once (a flicker)
 		if L.Enabled then
@@ -331,7 +530,14 @@ RunService.RenderStepped:Connect(function(dt)
 		local flick = 0.04 * math.sin(t * 23) + 0.03 * math.sin(t * 37)
 		st.glowInner.BackgroundTransparency = math.clamp(0.6 + flick - 0.25 * surge, 0.2, 1)
 		st.glowCore.BackgroundTransparency = math.clamp(0.55 + flick - 0.3 * surge, 0.1, 1)
-		st.groundGui.Brightness = G.GlowBrightness * GS * (1 + 0.8 * surge)
+		-- the ring's gentle pulse (every 4 seconds)
+		local rp = (t % 4) / 4
+		local glowK = math.max(0, 1 - rp * 4) * math.min(1, rp * 40)
+		for _, g in ipairs(st.ringGroups or {}) do g.GroupTransparency = 0.45 - 0.3 * glowK end
+		local boost = st.boost or 0 -- the strongest pulse, when the bolt appears
+		st.glowInner.BackgroundTransparency = math.clamp(st.glowInner.BackgroundTransparency - 0.3 * boost, 0.1, 1)
+		st.glowCore.BackgroundTransparency = math.clamp(st.glowCore.BackgroundTransparency - 0.35 * boost, 0.05, 1)
+		st.groundGui.Brightness = G.GlowBrightness * GS * (1 + 0.8 * surge + 1.6 * boost)
 
 		-- the thin golden ring on its slower beat
 		if R.Enabled then
@@ -348,6 +554,37 @@ RunService.RenderStepped:Connect(function(dt)
 		end
 	end
 	if #parts > 0 then workspace:BulkMoveTo(parts, cfs, Enum.BulkMoveMode.FireCFrameChanged) end
+end)
+
+-- the floating pose: written over the normal animations right after they're applied, blended by a weight that
+-- rises while he stands still and drops the moment he moves, jumps or sits
+local MY = game:GetService("Players").LocalPlayer
+RunService.PreSimulation:Connect(function(dt)
+	for _, st in pairs(auras) do
+		local ps = st.pose
+		if not ps or not st.shown or not st.hrp or not st.hrp.Parent then continue end
+		local hum = st.hum
+		local v = st.hrp.AssemblyLinearVelocity
+		local H = st.bodyH
+		-- (small vertical jolts are ignored: settling into the hover nudges the body a little)
+		local mine = MY.Character == st.char
+		local state = mine and hum and hum:GetState()
+		local airborne = mine and (state == Enum.HumanoidStateType.Jumping or state == Enum.HumanoidStateType.Freefall
+			or state == Enum.HumanoidStateType.FallingDown) or math.abs(v.Y) > 0.3 * H
+		local moving = Vector3.new(v.X, 0, v.Z).Magnitude > 0.06 * H or airborne
+			or (hum and (hum.Sit or (mine and hum.MoveDirection.Magnitude > 0.1)))
+			or st.char:FindFirstChild("Fishing Rod") ~= nil
+		ps.still = moving and 0 or ps.still + dt
+		local want = (ps.still >= P.StillDelay or (st.t < P.BlendIn and not moving)) and 1 or 0
+		if want > ps.w then ps.w = math.min(1, ps.w + dt / P.BlendIn) else ps.w = math.max(0, ps.w - dt / P.BlendOut) end
+		if ps.w <= 0 then continue end
+		local w = ps.w * ps.w * (3 - 2 * ps.w) -- eased
+		local tg = poseTargets(st.t, H)
+		for name, j in pairs(ps.joints) do
+			local cf = tg[name]
+			if cf and j.Parent then j.Transform = j.Transform:Lerp(cf, w) end
+		end
+	end
 end)
 
 CollectionService:GetInstanceAddedSignal(TAG):Connect(function(m) task.spawn(add, m) end)

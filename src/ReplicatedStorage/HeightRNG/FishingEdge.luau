@@ -6,14 +6,16 @@
 -- Used by FishingServer (to allow casting) and FishingClient (to show the Fish button and aim the cast).
 local FishingEdge = {}
 
-FishingEdge.RANGE = 6   -- "3 steps": how close you must be (studs)
-FishingEdge.DROP = 10   -- ground more than this far below your feet counts as "no ground" (off the edge)
+FishingEdge.RANGE = 2.5 -- how close your feet must be to the water / the drop: about 2 steps, the SAME at every height
+FishingEdge.DROP = 60   -- only a real drop off the island counts as an edge (not a platform, a cliff or a roof)
 local POINTS = 16
 -- the water you can fish in (the river can't be fished): { centre (x, z), radius }
 FishingEdge.WATERS = {
 	{ Vector3.new(85, 0, 95), 34 }, -- the lagoon
 }
+FishingEdge.ANY_WATER = true -- any water counts (the lagoon, the river...); false = only the WATERS listed above
 local function fishableWater(p)
+	if FishingEdge.ANY_WATER then return true end
 	for _, w in ipairs(FishingEdge.WATERS) do
 		if (Vector3.new(p.X, 0, p.Z) - w[1]).Magnitude <= w[2] then return true end
 	end

@@ -1,4 +1,4 @@
--- Styled auras for Titan, Towering, Huge and Goliath (used by HeightAuras instead of their old particle/3D auras).
+-- Styled auras for Titan, Towering, Huge, Goliath, Big, Lagann and Gurren Lagann (used by HeightAuras instead of their old particle/3D auras).
 -- Each builder adds its pieces to the character's HeightAura model: invisible anchor parts welded to the body
 -- (non-collidable, massless) carrying ParticleEmitters, Beams, lights and glow images (SurfaceGui / BillboardGui).
 -- Things that move are tagged for StarterPlayerScripts.AuraFXClient:
@@ -135,6 +135,24 @@ Styled.Titan = function(m, char, root, floorY, bodyH)
 	CollectionService:AddTag(m, "AuraOrbitTrails")
 end
 
+---------------------------------------------------------------- BIG, LAGANN, GURREN LAGANN: orbiting energy trails
+-- The same thin curved trails that orbit Titan (drawn by AuraFXClient, "AuraOrbitTrails"), in each height's colours,
+-- with a soft glow from the chest. (These replaced their old small particles/sparks.)
+local function orbitAura(colorA, colorB, glow, glowBrightness)
+	return function(m, char, root, floorY, bodyH)
+		local torso, core = anchors(m, char, root, floorY, bodyH, 0.55)
+		light(core, glow, glowBrightness or 0.8, bodyH * 0.8)
+		m:SetAttribute("OrbitH", bodyH); m:SetAttribute("OrbitColorA", colorA); m:SetAttribute("OrbitColorB", colorB)
+		CollectionService:AddTag(m, "AuraOrbitTrails")
+	end
+end
+Styled.Big = orbitAura(Color3.fromRGB(225, 255, 215), Color3.fromRGB(80, 220, 90), Color3.fromRGB(110, 235, 110), 0.6)
+Styled.Lagann = orbitAura(Color3.fromRGB(220, 255, 225), Color3.fromRGB(60, 220, 110), Color3.fromRGB(120, 255, 140), 0.9)
+Styled["Gurren Lagann"] = orbitAura(Color3.fromRGB(255, 235, 150), Color3.fromRGB(255, 70, 40), Color3.fromRGB(255, 140, 60), 1.1)
+-- Colossal: gold-to-orange orbit trails (replaced its yellow particles and the burning-meteor 3D aura)
+Styled.Colossal = orbitAura(Color3.fromRGB(255, 245, 190), Color3.fromRGB(255, 160, 40), Color3.fromRGB(255, 200, 80), 1)
+Styled["Arc Gurren Lagann"] = orbitAura(Color3.fromRGB(210, 255, 235), Color3.fromRGB(120, 210, 180), Color3.fromRGB(255, 50, 70), 1.1)
+
 ---------------------------------------------------------------- TOWERING: delicate gold orbital ribbons
 Styled.Towering = function(m, char, root, floorY, bodyH)
 	local cfg = S.Towering
@@ -184,11 +202,7 @@ Styled.Goliath = function(m, char, root, floorY, bodyH)
 	local br = cfg.Brightness
 	local torso, core = anchors(m, char, root, floorY, bodyH, 0.55)
 	-- glowing band round the feet: white-yellow core, gold edges, amber halo (slow pulse)
-	local floor = floorPiece(m, root, floorY, H * 0.95 * cfg.Spacing)
-	local g = surface(floor, Enum.NormalId.Top, 3.4 * br)
-	local amber = image(g, T.Glow, 1, cfg.Amber, 0.3, 0); pulse(amber, "ImageTransparency", 0.32, 0.1, 1.1)
-	local band = image(g, T.Ring, 0.8, cfg.Gold, 0.05, 1); pulse(band, "ImageTransparency", 0.08, 0.1, 1.5)
-	image(g, T.Ring, 0.74, cfg.Core, 0.35, 2)
+	-- (the glowing band round the feet was removed: no aura on the ground under anyone's feet)
 	-- narrow pillars of golden energy round the body, some in front and some behind, of different heights
 	local n = cfg.PillarCount
 	for k = 1, n do
@@ -231,7 +245,7 @@ Styled.Goliath = function(m, char, root, floorY, bodyH)
 	emitter(field, { tex = T.Glow, color = cfg.Gold, size = NumberSequence.new({ kp(0, 0), kp(0.5, H * 0.05), kp(1, 0) }),
 		alpha = NumberSequence.new({ kp(0, 1), kp(0.5, 0.55), kp(1, 1) }), rate = 2 * cfg.ParticleRate, life = NumberRange.new(1.5, 2.5),
 		speed = NumberRange.new(0, H * 0.01), accel = Vector3.new(0, H * 0.01, 0) })
-	light(floor, cfg.Gold, 0.9 * br, H * 0.8)
+	light(core, cfg.Gold, 0.9 * br, H * 0.8) -- (from the chest now: the band at the feet is gone)
 end
 
 return Styled

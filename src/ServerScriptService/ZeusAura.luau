@@ -44,6 +44,24 @@ function Zeus.Equip(character, parent)
 	light.Range = math.min(bodyH * 0.9, 50); light.Shadows = false
 	light.Parent = core
 
+	-- the small golden ring behind the upper body (from the Zeus reveal); ZeusClient pulses it every few seconds
+	local okRing, Ring = pcall(function() return require(ReplicatedStorage.HeightRNG.ZeusRing) end)
+	if okRing then
+		local s = bodyH * 0.5
+		local ring = Instance.new("Part")
+		ring.Name = "ZeusRing"; ring.Size = Vector3.new(s, s, 0.05); ring.Transparency = 1
+		ring.Anchored = false; ring.CanCollide = false; ring.CanQuery = false; ring.CanTouch = false; ring.Massless = true; ring.CastShadow = false
+		ring.CFrame = torso.CFrame * CFrame.new(0, bodyH * 0.06, torso.Size.Z / 2 + bodyH * 0.09)
+		ring.Parent = m
+		local rw = Instance.new("WeldConstraint"); rw.Part0 = torso; rw.Part1 = ring; rw.Parent = ring
+		for _, face in ipairs({ Enum.NormalId.Front, Enum.NormalId.Back }) do
+			local sg = Instance.new("SurfaceGui")
+			sg.Face = face; sg.LightInfluence = 0; sg.Brightness = 1.4; sg.MaxDistance = 600
+			sg.SizingMode = Enum.SurfaceGuiSizingMode.FixedSize; sg.CanvasSize = Vector2.new(400, 400)
+			sg.Parent = ring
+			Ring.build(sg, { px = 400 }).group.GroupTransparency = 0.45
+		end
+	end
 	m:SetAttribute("AuraH", bodyH)
 	m.Parent = parent or character
 	CollectionService:AddTag(m, TAG)

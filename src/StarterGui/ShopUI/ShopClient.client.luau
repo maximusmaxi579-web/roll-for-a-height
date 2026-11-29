@@ -98,7 +98,7 @@ end
 
 ---------------------------------------------------------------- the panel
 local LIST_W = 320 -- the workshop list (right side of the screen); the crafting panel sits on the left side
-local panel = frame(gui, { Name = "Panel", AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 16, 0.5, 0),
+local panel = frame(gui, { Name = "Panel", AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 72, 0.5, 0), -- (past the side buttons on the left edge)
 	Size = UDim2.fromOffset(CONFIG.Width, CONFIG.Height), BackgroundTransparency = CONFIG.BackgroundTransparency, Visible = false })
 local scale = new("UIScale", {}, panel)
 local closeBtn = new("TextButton", { Name = "Close", AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -6, 0, 6), Size = UDim2.fromOffset(22, 22),
@@ -413,6 +413,13 @@ local DIALOGUE = {
 		"Bring me your spare heights and I'll turn them into something lucky.",
 		"And if my gauntlet ever lands on 7-7-7... you didn't hear it from me.",
 	},
+	-- "The ruins on Mars?": Max on the wrecked workshop on Mars, and the old man in it who says he's Max too
+	Ruins = {
+		"You flew to Mars and found a wrecked workshop up there? One that looks just like mine?",
+		"And there's an old man with a beard living in it... who says HIS name is Max?",
+		"Thing is... you say he knows my gauntlet trick. NOBODY knows my gauntlet trick.",
+		"...Nah. Just a coincidence. Probably.",
+	},
 	CharDelay = 0.025, -- seconds per letter
 }
 local SAR = Font.new("rbxasset://fonts/families/Sarpanch.json", Enum.FontWeight.Bold)
@@ -441,9 +448,13 @@ local function choice(label, color, x, w)
 	b:FindFirstChildOfClass("UIStroke").Color = color
 	return b
 end
-local openChoice = choice("[ Open ]", CONFIG.Green, 0, 0.3)
-local whoChoice = choice("Who are you?", CONFIG.White, 0.35, 0.3)
-local leaveChoice = choice("[ Leave ]", RED, 0.7, 0.3)
+local openChoice = choice("[ Open ]", CONFIG.Green, 0, 0.22)
+local whoChoice = choice("Who are you?", CONFIG.White, 0.22, 0.28)
+local ruinsChoice = choice("Ruins on Mars?", Color3.fromRGB(255, 220, 104), 0.5, 0.28)
+local leaveChoice = choice("[ Leave ]", RED, 0.78, 0.22)
+for _, b in ipairs({ openChoice, whoChoice, ruinsChoice, leaveChoice }) do -- (four in a row: a bit smaller text)
+	local l = b:FindFirstChildWhichIsA("TextLabel", true); if l then l.TextSize = 28 end
+end
 local moreChoice = choice("...", CONFIG.White, 0, 1)
 moreChoice.Visible = false
 
@@ -526,7 +537,7 @@ local function endFocus()
 end
 
 local function showMain()
-	openChoice.Visible, whoChoice.Visible, leaveChoice.Visible = true, true, true
+	openChoice.Visible, whoChoice.Visible, leaveChoice.Visible, ruinsChoice.Visible = true, true, true, true
 	moreChoice.Visible = false
 	speak(DIALOGUE.Greeting)
 end
@@ -544,17 +555,19 @@ local function endDialogue()
 	typing = nil
 	dlg.Visible = false
 end
-local story = 0
-whoChoice.Activated:Connect(function()
-	openChoice.Visible, whoChoice.Visible, leaveChoice.Visible = false, false, false
+local story, storyLines = 0, DIALOGUE.WhoAreYou
+local function tell(lines)
+	openChoice.Visible, whoChoice.Visible, leaveChoice.Visible, ruinsChoice.Visible = false, false, false, false
 	moreChoice.Visible = true
-	story = 1
-	speak(DIALOGUE.WhoAreYou[story])
-end)
+	story, storyLines = 1, lines
+	speak(lines[1])
+end
+whoChoice.Activated:Connect(function() tell(DIALOGUE.WhoAreYou) end)
+ruinsChoice.Activated:Connect(function() tell(DIALOGUE.Ruins) end)
 moreChoice.Activated:Connect(function()
 	if typing then typing.skip = true; return end -- first click finishes the line
 	story += 1
-	if story <= #DIALOGUE.WhoAreYou then speak(DIALOGUE.WhoAreYou[story]) else showMain() end
+	if story <= #storyLines then speak(storyLines[story]) else showMain() end
 end)
 leaveChoice.Activated:Connect(function() endDialogue(); endFocus(); hideHud(false) end)
 openChoice.Activated:Connect(function() endDialogue(); open() end)

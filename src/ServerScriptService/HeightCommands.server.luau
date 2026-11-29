@@ -6,6 +6,9 @@
   /heights                         list every height
   /cutscene <name>                 play a height's roll cutscene for yourself
   /give <height> [count] [player]  add heights to someone's storage (for crafting)
+  /giveheight <player> <height> [count]  give someone a height: inventory + Collections + equipped, saved
+  /all [player|me|all]             one of every height in storage + infinite coins
+  /coins [player|me|all]           turn infinite coins on / off
 Player names can be partial ("max" matches "maxim123"). Height names can be partial too ("sky" = Skyscraper).
 Only the game owner, the owner of the group that owns the game, the IDs below, and anyone in Studio can use them. ]]
 
@@ -35,9 +38,12 @@ local function isAdmin(player)
 	end
 end
 
+local function squash(str) return (str:lower():gsub("[%s_%-]", "")) end
 local function findHeight(text)
 	if not text or text == "" then return nil end
 	text = text:lower()
+	-- names with spaces can be typed with or without them ("gurrenlagann", "gurren_lagann")
+	for _, h in ipairs(Heights.List) do if squash(h.Name) == squash(text) then return h end end
 	for _, h in ipairs(Heights.List) do if h.Name:lower() == text then return h end end
 	for _, h in ipairs(Heights.List) do if h.Name:lower():sub(1, #text) == text then return h end end
 	return nil
@@ -121,18 +127,68 @@ handlers.give = function(player, args)
 	say(player, string.format("Gave %dx %s to %s's storage.", count, h.Name, names(targets)))
 end
 
+handlers.giveheight = function(player, args)
+	-- /giveheight <player|me|all|others> <height> [count]: puts it in their inventory, marks it found in Collections,
+	-- equips it and saves. Multi-word heights work with or without spaces ("arc gurren lagann", "arcgurrenlagann").
+	local who = table.remove(args, 1)
+	local count = 1
+	if #args >= 2 and tonumber(args[#args]) then count = math.clamp(math.floor(tonumber(table.remove(args)) or 1), 1, 100) end
+	local h = findHeight(table.concat(args, " "))
+	if not who or not h then say(player, "Use: /giveheight <player> <height> [count]   (e.g. /giveheight max arc gurren lagann)") return end
+	local targets = findTargets(player, who)
+	if #targets == 0 then say(player, "No player matches '" .. tostring(who) .. "'.") return end
+	local grant = script.Parent:WaitForChild("HeightRNGServer"):WaitForChild("AdminGrantHeight")
+	for _, p in ipairs(targets) do
+		if grant:Invoke(p, h.Name, count) and p ~= player then
+			say(p, string.format("%s gave you %s%s!", player.DisplayName, count > 1 and (count .. "x ") or "", h.Name))
+		end
+	end
+	say(player, string.format("Gave %s%s to %s (in their inventory, equipped).", count > 1 and (count .. "x ") or "", h.Name, names(targets)))
+end
+
+handlers.all = function(player, args)
+	local targets = findTargets(player, args[1])
+	if #targets == 0 then say(player, "No player matches '" .. tostring(args[1]) .. "'.") return end
+	local fn = script.Parent:WaitForChild("HeightRNGServer"):WaitForChild("AdminGiveAll")
+	for _, p in ipairs(targets) do fn:Invoke(p) end
+	say(player, "Gave every height + infinite coins to " .. names(targets) .. ".")
+end
+
+handlers.coins = function(player, args)
+	local targets = findTargets(player, args[1])
+	if #targets == 0 then say(player, "No player matches '" .. tostring(args[1]) .. "'.") return end
+	local fn = script.Parent:WaitForChild("HeightRNGServer"):WaitForChild("AdminInfiniteCoins")
+	local on
+	for _, p in ipairs(targets) do on = fn:Invoke(p) end
+	say(player, "Infinite coins " .. (on and "ON" or "OFF") .. " for " .. names(targets) .. ".")
+end
+
 handlers.cutscene = function(player, args)
 	local h = findHeight(args[1])
 	if not h then say(player, "Unknown height. Type /heights to see them all.") return end
 	PlayCutscene:FireClient(player, h.Name)
 end
 
+local HEIGHT_FIRST = { height = true, roll = true, give = true, cutscene = true }
 local function run(player, text)
 	if not isAdmin(player) then return end
 	local words = {}
 	for w in text:gmatch("%S+") do table.insert(words, w) end
 	local cmd = table.remove(words, 1)
 	cmd = cmd and cmd:lower():gsub("^/", "")
+	-- commands that start with a height: join the words of a multi-word name ("gurren lagann") into one argument
+	if HEIGHT_FIRST[cmd] and #words >= 2 then
+		for n = #words, 2, -1 do
+			local joined = table.concat(words, " ", 1, n)
+			local exact
+			for _, h in ipairs(Heights.List) do if squash(h.Name) == squash(joined) then exact = h end end
+			if exact then
+				for _ = 1, n do table.remove(words, 1) end
+				table.insert(words, 1, exact.Name)
+				break
+			end
+		end
+	end
 	local fn = handlers[cmd]
 	if fn then fn(player, words) end
 end
